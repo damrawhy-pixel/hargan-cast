@@ -686,4 +686,5 @@ export const ar: Record<Message, string> = {
   "PlayStation çekirdeği bulunamadı. Bir antivirüs programı karantinaya almış olabilir: karantinadan geri yükleyip Hargan Cast klasörünü istisnalara ekle ya da uygulamayı yeniden kur.": "نواة PlayStation مفقودة. ربما وضعها برنامج مكافحة فيروسات في الحجر: استعدها من الحجر وأضف مجلد Hargan Cast إلى الاستثناءات، أو أعد تثبيت التطبيق.",
   "PlayStation çekirdeğini bir antivirüs silerse uygulama bunu açıkça söyler.": "إذا أزال برنامج مكافحة فيروسات نواة PlayStation، يقول التطبيق ذلك بوضوح الآن.",
   "PlayStation çekirdeği kimlik bilgisi taşıyor; antivirüslerin onu yanlışlıkla silmesi azalır.": "تحمل نواة PlayStation الآن بيانات هويتها، فتقل كثيرًا إزالة برامج مكافحة الفيروسات لها عن طريق الخطأ.",
+  "Arayüz sadeleşti: düz yüzeyler, tek düğme düzeni, daha sakin hareketler ve kısa açılış ekranı.": "واجهة أبسط: أسطح ثابتة ونمط واحد للأزرار وحركة أهدأ وشاشة بدء قصيرة.",
 }

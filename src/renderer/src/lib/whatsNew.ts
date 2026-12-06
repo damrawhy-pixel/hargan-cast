@@ -4,6 +4,10 @@ import type { Message } from '../../../shared/i18n'
 
 export const RELEASES: { version: string; items: Message[] }[] = [
   {
+    version: '1.2.2',
+    items: ['Arayüz sadeleşti: düz yüzeyler, tek düğme düzeni, daha sakin hareketler ve kısa açılış ekranı.'],
+  },
+  {
     version: '1.2.1',
     items: [
       "Mac'te uyarlanabilir tetikler, ışık çubuğu ve kol hoparlörü çalışır.",

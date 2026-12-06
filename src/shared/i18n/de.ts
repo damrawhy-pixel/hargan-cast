@@ -686,4 +686,5 @@ export const de: Record<Message, string> = {
   "PlayStation çekirdeği bulunamadı. Bir antivirüs programı karantinaya almış olabilir: karantinadan geri yükleyip Hargan Cast klasörünü istisnalara ekle ya da uygulamayı yeniden kur.": "Der PlayStation-Kern fehlt. Ein Antivirenprogramm hat ihn vielleicht unter Quarantäne gestellt: Stelle ihn aus der Quarantäne wieder her und füge den Hargan-Cast-Ordner zu den Ausnahmen hinzu, oder installiere die App neu.",
   "PlayStation çekirdeğini bir antivirüs silerse uygulama bunu açıkça söyler.": "Entfernt ein Antivirenprogramm den PlayStation-Kern, sagt die App das jetzt deutlich.",
   "PlayStation çekirdeği kimlik bilgisi taşıyor; antivirüslerin onu yanlışlıkla silmesi azalır.": "Der PlayStation-Kern trägt jetzt seine Kennung, sodass Antivirenprogramme ihn viel seltener fälschlich entfernen.",
+  "Arayüz sadeleşti: düz yüzeyler, tek düğme düzeni, daha sakin hareketler ve kısa açılış ekranı.": "Eine schlichtere Oberfläche: feste Flächen, ein einheitlicher Tastenstil, ruhigere Bewegungen und ein kurzer Startbildschirm.",
 }

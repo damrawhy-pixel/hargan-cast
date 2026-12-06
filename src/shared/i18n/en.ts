@@ -685,4 +685,5 @@ export const en = {
   "PlayStation çekirdeği bulunamadı. Bir antivirüs programı karantinaya almış olabilir: karantinadan geri yükleyip Hargan Cast klasörünü istisnalara ekle ya da uygulamayı yeniden kur.": "The PlayStation core is missing. An antivirus program may have quarantined it: restore it from quarantine and add the Hargan Cast folder to the exceptions, or reinstall the app.",
   "PlayStation çekirdeğini bir antivirüs silerse uygulama bunu açıkça söyler.": "If an antivirus removes the PlayStation core, the app now says so plainly.",
   "PlayStation çekirdeği kimlik bilgisi taşıyor; antivirüslerin onu yanlışlıkla silmesi azalır.": "The PlayStation core now carries its identity, so antivirus programs remove it by mistake far less often.",
+  "Arayüz sadeleşti: düz yüzeyler, tek düğme düzeni, daha sakin hareketler ve kısa açılış ekranı.": "A plainer interface: solid surfaces, one button style, calmer motion and a short start-up screen.",
 } as const satisfies Record<string, string>
