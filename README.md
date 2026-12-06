@@ -7,7 +7,7 @@ PlayStation ve Xbox bulut oyun servislerini tek uygulamada, birbirinden tamamen 
 ```
 Electron ana süreç
 ├─ Xbox alanı: giriş ve oturum (src/main/xbox)     → WebRTC, Chromium içinde
-└─ PlayStation alanı: giriş, sidecar yönetimi      → hargan-ps-core.exe
+└─ PlayStation alanı: giriş, sidecar yönetimi      → hargan-cast-core.exe
                                                         │ loopback WebSocket
 Renderer: React arayüzü + stream.worker (WebCodecs) ◄───┘
 ```
@@ -15,7 +15,7 @@ Renderer: React arayüzü + stream.worker (WebCodecs) ◄───┘
 - **Hesap ayrımı:** her servis kendi tarayıcı bölümünü (`persist:xbox`, `persist:playstation`) ve kendi DPAPI ile şifreli kasasını kullanır. Birinden çıkmak diğerine dokunmaz.
 - **PlayStation yolu:** protokol kütüphanesi ayrı bir süreçte çalışır, çökmesi arayüzü düşürmez. H.264/H.265 kareleri GPU'da WebCodecs ile çözülür, ses AudioWorklet ile çalınır.
 - **HTTP:** Windows çekirdeğinin tüm istekleri `src/main/playstation/httpBridge.ts` ile Chromium ağ katmanından geçer.
-- **Mac:** masaüstü çekirdeği Windows'a bağlı olduğundan Mac'te telefonların çekirdeği (`native/ps-core/mobile`) aynı stdin/stdout sözleşmesiyle çalışır (`sidecar.c`); isteklerini macOS'un kendi TLS'iyle kendisi yapar. Ekran yenileme hızını uydurma, Wi-Fi taraması, ağ önceliği, NAT testi, DualSense tetik köprüsü, masaüstü kısayolu ve Steam girişi şimdilik yalnızca Windows'ta.
+- **Mac:** masaüstü çekirdeği Windows'a bağlı olduğundan Mac'te telefonların çekirdeği (`native/ps-core/mobile`) aynı stdin/stdout sözleşmesiyle çalışır (`sidecar.c`); isteklerini macOS'un kendi TLS'iyle kendisi yapar. DualSense'in uyarlanabilir tetikleri, ışık çubuğu ve hoparlörü Mac'te uygulamadan WebHID ile sürülür (`src/renderer/src/lib/dsOutput.ts`, Windows çekirdeğiyle aynı rapor biçimi). Dokunsal geri bildirim, ekran yenileme hızını uydurma, Wi-Fi taraması, ağ önceliği, NAT testi, Xbox oyunlarının tetik titreşimi, masaüstü kısayolu ve Steam girişi şimdilik yalnızca Windows'ta.
 - **Xbox yolu:** WebRTC oynatıcısı üzerinden, yalnızca akış başlarken yüklenir.
 
 ## DualSense

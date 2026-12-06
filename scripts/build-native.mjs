@@ -1,7 +1,7 @@
-// Builds native/bin/hargan-ps-core.exe. Needs CMake, Ninja and llvm-mingw's clang on PATH;
+// Builds native/bin/hargan-cast-core.exe. Needs CMake, Ninja and llvm-mingw's clang on PATH;
 // falls back to the Ninja that ships with Visual Studio.
 // With --test it builds and runs the DualSense byte-format tests instead.
-// On macOS it builds native/bin/hargan-ps-core from the phone apps' core instead
+// On macOS it builds native/bin/hargan-cast-core from the phone apps' core instead
 // (native/ps-core/mobile, sidecar.c); needs Xcode's command line tools and CMake.
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
@@ -17,7 +17,7 @@ if (process.platform === 'darwin') {
     `-DCMAKE_OSX_ARCHITECTURES=${arch === 'x64' ? 'x86_64' : 'arm64'}`, '-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0')
   run('--build', macBuild, '--target', 'hargan-ps-core', '-j', '8')
   mkdirSync(path.join(root, 'native', 'bin'), { recursive: true })
-  copyFileSync(path.join(macBuild, 'hargan-ps-core'), path.join(root, 'native', 'bin', 'hargan-ps-core'))
+  copyFileSync(path.join(macBuild, 'hargan-cast-core'), path.join(root, 'native', 'bin', 'hargan-cast-core'))
   process.exit(0)
 }
 const source = path.join(root, 'native', 'ps-core')

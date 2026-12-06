@@ -8,7 +8,7 @@ import path from 'node:path'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 
 const root = path.join(__dirname, '../..')
-const core = path.join(root, 'native/build/diag/hargan-ps-core-diag.exe')
+const core = path.join(root, 'native/build/diag/hargan-cast-core-diag.exe')
 const HARNESS = 'http://127.0.0.1:4871/'
 
 test.skip(!fs.existsSync(core), 'needs the diagnostic core: cmake --build native/build --target hargan-ps-core-diag')

@@ -25,7 +25,7 @@ jobs:
       name: ${{ steps.v.outputs.name }}
       code: ${{ steps.v.outputs.code }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - id: v
         name: Version from the tag, or from package.json
         run: |
@@ -52,8 +52,8 @@ jobs:
     needs: version
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -112,7 +112,7 @@ jobs:
         env:
           SIGNED: ${{ secrets.AZURE_CLIENT_SECRET }}
         run: |
-          $files = @(Get-ChildItem dist/*.exe | Select-Object -First 1) + @(Get-Item 'dist/win-unpacked/Hargan Cast.exe', 'dist/win-unpacked/resources/hargan-ps-core.exe')
+          $files = @(Get-ChildItem dist/*.exe | Select-Object -First 1) + @(Get-Item 'dist/win-unpacked/Hargan Cast.exe', 'dist/win-unpacked/resources/hargan-cast-core.exe')
           foreach ($file in $files) {
             $sig = Get-AuthenticodeSignature $file.FullName
             "$($file.Name): $($sig.Status) $($sig.SignerCertificate.Subject)"
@@ -123,7 +123,7 @@ jobs:
       - name: Software bill of materials
         shell: bash
         run: npx --yes @cyclonedx/cyclonedx-npm@6.0.1 --omit dev --output-file "dist/HarganCast-${{ needs.version.outputs.name }}-sbom.cdx.json"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release-windows
           path: |
@@ -145,8 +145,8 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -181,7 +181,7 @@ jobs:
             cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "out/HarganCast-$HC_VERSION_NAME-test.apk"
           fi
           ls -la out
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release-android
           path: out/*
@@ -198,8 +198,8 @@ jobs:
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -250,7 +250,7 @@ jobs:
           xcodebuild -exportArchive -archivePath build/App.xcarchive -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
             -exportPath build/export "${auth[@]}"
           rm -f "$key"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release-ios
           path: out/*
@@ -262,8 +262,8 @@ jobs:
     needs: version
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -278,7 +278,7 @@ jobs:
         run: |
           npx electron-vite build
           npx electron-builder --mac dmg --arm64 --publish never "-c.extraMetadata.version=$VERSION"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release-mac
           path: dist/*.dmg
@@ -292,7 +292,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           path: out
@@ -301,7 +301,7 @@ jobs:
       #   gh attestation verify <file> --repo damrawhy-pixel/hargan-cast
       # The update feeds (*.yml) are left out: rollout.yml edits them later.
       - name: Build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             out/*.exe

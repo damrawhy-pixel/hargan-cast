@@ -7,7 +7,7 @@
 #   Android: libhargan_ps.so, built by Gradle (see mobile/plugins/ps-core/android).
 #   iOS:     static libraries, merged into HarganPsCore.xcframework by
 #            mobile/plugins/ps-core/ios/build-core.sh.
-#   macOS:   the desktop app's hargan-ps-core executable (sidecar.c), built by
+#   macOS:   the desktop app's hargan-cast-core executable (sidecar.c), built by
 #            scripts/build-native.mjs.
 cmake_minimum_required(VERSION 3.22)
 project(hargan_ps_mobile C)
@@ -201,4 +201,5 @@ if(APPLE AND NOT IOS)
 	target_link_libraries(hargan-ps-core PRIVATE hargan_ps chiaki
 		"-framework CoreFoundation" "-framework CoreServices" "-framework Security" "-framework SystemConfiguration")
 	target_link_options(hargan-ps-core PRIVATE -Wl,-dead_strip)
+	set_target_properties(hargan-ps-core PROPERTIES OUTPUT_NAME hargan-cast-core)
 endif()

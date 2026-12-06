@@ -28,6 +28,7 @@ const api: HarganApi = {
     takeLaunch: () => ipcRenderer.invoke('app:takeLaunch'),
     // The DualSense trigger bridge, the desktop shortcut and Steam entries are Windows features.
     windows: process.platform === 'win32',
+    mac: process.platform === 'darwin',
     dualSenseTriggers: process.platform === 'win32' ? (left: number, right: number) => ipcRenderer.send('app:dsTriggers', left, right) : undefined,
     discord: process.argv.includes('--hc-discord'),
     gameMode: process.argv.includes('--hc-game-mode'),

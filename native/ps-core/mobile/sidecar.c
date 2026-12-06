@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// hargan-ps-core on macOS: the phone apps' core (core.c) behind the desktop's
+// hargan-cast-core on macOS: the phone apps' core (core.c) behind the desktop's
 // sidecar contract (src/main/playstation/service.ts). Commands arrive one JSON
 // object per line on stdin; replies and events leave the same way on stdout, the
 // first being {"ev":"hello","port":..,"token":".."} for the media socket. The
@@ -29,6 +29,22 @@ static void emit(const char *line, size_t size, void *user)
 	pthread_mutex_unlock(&out_lock);
 }
 
+// What the game asks of the controller, for the app to write to it through WebHID
+// (src/renderer/src/lib/dsOutput.ts). Rumble is left out: it also reaches the app
+// through the media socket, and the browser plays it.
+static void on_feedback(int kind, const unsigned char *data, size_t size, void *user)
+{
+	(void)user;
+	if(kind == HC_FEEDBACK_RUMBLE)
+		return;
+	char line[256];
+	int n = snprintf(line, sizeof(line), "{\"ev\":\"dsFeedback\",\"kind\":%d,\"data\":[", kind);
+	for(size_t i = 0; i < size && n < (int)sizeof(line) - 8; i++)
+		n += snprintf(line + n, sizeof(line) - (size_t)n, i ? ",%u" : "%u", (unsigned)data[i]);
+	n += snprintf(line + n, sizeof(line) - (size_t)n, "]}");
+	emit(line, (size_t)n, NULL);
+}
+
 int main(void)
 {
 	const char *cache = getenv("HC_CACHE_DIR");
@@ -36,7 +52,7 @@ int main(void)
 	if(!cache || !*cache)
 	{
 		const char *tmp = getenv("TMPDIR");
-		snprintf(fallback, sizeof(fallback), "%s/hargan-ps-core", tmp && *tmp ? tmp : "/tmp");
+		snprintf(fallback, sizeof(fallback), "%s/hargan-cast-core", tmp && *tmp ? tmp : "/tmp");
 		cache = fallback;
 	}
 	mkdir(cache, 0700);
@@ -46,9 +62,10 @@ int main(void)
 	// The OS verifies TLS (Secure Transport), so there is no certificate bundle.
 	if(!hc_core_start(emit, NULL, cache, NULL, &port, token, sizeof(token)))
 	{
-		fprintf(stderr, "hargan-ps-core: the core did not start\n");
+		fprintf(stderr, "hargan-cast-core: the core did not start\n");
 		return 1;
 	}
+	hc_core_set_feedback(on_feedback, NULL);
 	pthread_mutex_lock(&out_lock);
 	printf("{\"ev\":\"hello\",\"port\":%d,\"token\":\"%s\"}\n", port, token);
 	fflush(stdout);

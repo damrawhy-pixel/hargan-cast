@@ -210,7 +210,7 @@ function HapticTest() {
 
 function SpeakerTest() {
   const [playing, setPlaying] = useState(false)
-  const [note, setNote] = useState(() => t('Windows ses düzeyi kısıksa duyulmaz.'))
+  const [note, setNote] = useState(() => (WINDOWS ? t('Windows ses düzeyi kısıksa duyulmaz.') : t('Sistem ses düzeyi kısıksa duyulmaz.')))
 
   const run = async () => {
     setPlaying(true)
@@ -473,7 +473,7 @@ export function SettingsPage({ active, onAbout }: { active: boolean; onAbout(): 
             <Choice field="language" label={t('Dil')} options={[['', t('Sistem diline göre')], ...INTERFACE_LANGUAGES.map((l): [LanguageSetting, string] => [l, LANGUAGE_NAMES[l]])]} />
             <Slider field="fontSize" label={t('Yazı boyutu')} min={12} max={20} step={1} unit=" px" />
             <Choice field="livingRoom" label={t('Oturma odası görünümü')} hint={t("Uzaktan, kolla kullanmak için her şey daha büyük ve odak daha belirgin. Otomatik: TV'de ve Steam Deck oyun modunda açılır.")} options={[['auto', t('Otomatik')], ['on', t('Açık')], ['off', t('Kapalı')]]} />
-            <Choice field="motion" label={t('Animasyonlar')} hint={t("Windows'ta animasyon efektleri kapalı olsa da uygulamadakiler çalışır; istersen Windows'a uydurabilirsin.")} options={[['on', t('Açık')], ['system', "Windows'a göre"], ['off', t('Kapalı')]]} />
+            <Choice field="motion" label={t('Animasyonlar')} hint={WINDOWS ? t("Windows'ta animasyon efektleri kapalı olsa da uygulamadakiler çalışır; istersen Windows'a uydurabilirsin.") : t('Sistemde hareketi azaltma açık olsa da uygulamadakiler çalışır; istersen sisteme uydurabilirsin.')} options={[['on', t('Açık')], ['system', WINDOWS ? t("Windows'a göre") : t('Sisteme göre')], ['off', t('Kapalı')]]} />
             {!MOBILE && (
               <>
                 <Toggle field="startFullscreen" label={t('Tam ekran başlat')} hint={t('Uygulama açılırken tam ekrana geçer.')} />
@@ -522,7 +522,7 @@ export function SettingsPage({ active, onAbout }: { active: boolean; onAbout(): 
           <section>
             <h2>{t('Ses')}</h2>
             <Toggle field="uiSounds" label={t('Arayüz sesleri')} hint={t('Menüde gezinirken ve seçim yaparken kısa sesler çalar.')} />
-            {!MOBILE && <Choice field="audioOutputDevice" label={t('Çıkış aygıtı')} options={[['', t('Windows varsayılanı')], ...outputs]} />}
+            {!MOBILE && <Choice field="audioOutputDevice" label={t('Çıkış aygıtı')} options={[['', WINDOWS ? t('Windows varsayılanı') : t('Sistem varsayılanı')], ...outputs]} />}
             <Slider field="audioVolume" label={t('Akış sesi')} min={0} max={100} step={1} unit="%" />
             <Slider field="psAudioBufferMs" label={t('PlayStation ses tamponu')} hint={t('Düşük değer daha az gecikme, yüksek değer daha az cızırtı demektir.')} min={10} max={100} step={5} unit=" ms" />
             <Toggle field="xboxAudioRumble" label={t('Xbox sesten titreşim')} hint={t('Oyun sesinin bas kısmını kola titreşim olarak verir.')} />
@@ -549,7 +549,7 @@ export function SettingsPage({ active, onAbout }: { active: boolean; onAbout(): 
             <h3>{t('PS5 oyunları')}</h3>
             <Choice field="psCloudResolution" label={t('Çözünürlük')} options={RESOLUTIONS} />
             <Choice field="psCloudBitrate" label={t('Bit hızı')} hint={psBitrateHint()} options={psBitrates()} />
-            <Toggle field="psCloudHdr" label={t('HDR (deneysel)')} hint={t("Windows'ta HDR açıkken Sony'den HDR ister. Sony bu oyun ya da hesap için kabul etmezse akış SDR olarak başlar; açılış birkaç saniye uzayabilir.")} />
+            <Toggle field="psCloudHdr" label={t('HDR (deneysel)')} hint={WINDOWS ? t("Windows'ta HDR açıkken Sony'den HDR ister. Sony bu oyun ya da hesap için kabul etmezse akış SDR olarak başlar; açılış birkaç saniye uzayabilir.") : t("Ekran HDR gösterirken Sony'den HDR ister. Sony bu oyun ya da hesap için kabul etmezse akış SDR olarak başlar; açılış birkaç saniye uzayabilir.")} />
             <Choice field="psCloudDatacenter" label={t('Veri merkezi')} hint={dcHint(datacenters.cloud)} options={datacenterOptions(datacenters.cloud)} />
             <h3>{t('PS3 ve PS4 oyunları')}</h3>
             <Choice field="psNowResolution" label={t('Çözünürlük')} options={RESOLUTIONS} />
@@ -562,7 +562,7 @@ export function SettingsPage({ active, onAbout }: { active: boolean; onAbout(): 
                 <Choice field="psRemoteBitrate" label={t('Bit hızı')} hint={t('Otomatik, çözünürlüğe göre seçer: 1080p için 15, 4K için 40 Mb/sn.')} options={psBitrates()} />
                 <Choice field="psRemoteFps" label={t('Kare hızı')} options={[[60, t('60 kare/sn')], [30, t('30 kare/sn')]]} />
                 <Toggle field="psMicrophone" label={t('Mikrofon')} hint={t('Kendi konsolundan oynarken sesli sohbet için mikrofonun konsola gider. İlk akışta mikrofon izni istenir; akış menüsünden susturulabilir.')} />
-                <Toggle field="psHdr" label={t('HDR')} hint={t("PS5'te, Windows'ta HDR açıkken ve ekran kartı HEVC 10 bit çözebiliyorsa çalışır. HDR akışı ekran kartının video yolundan gösterilir.")} />
+                <Toggle field="psHdr" label={t('HDR')} hint={WINDOWS ? t("PS5'te, Windows'ta HDR açıkken ve ekran kartı HEVC 10 bit çözebiliyorsa çalışır. HDR akışı ekran kartının video yolundan gösterilir.") : t("PS5'te, ekran HDR gösterirken ve cihaz HEVC 10 bit çözebiliyorsa çalışır.")} />
               </>
             )}
             <h3>{t('Akış')}</h3>
@@ -599,10 +599,10 @@ export function SettingsPage({ active, onAbout }: { active: boolean; onAbout(): 
         {section === 'dualsense' && (
           <section data-theme="playstation">
             <h2>{t('DualSense')}</h2>
-            <Toggle field="psNativeDualSense" label={t('Doğrudan bağlantı')} hint={t('Jiroskop, dokunmatik yüzey ve uyarlanabilir tetikler için gerekir. Sonraki akışta geçerli olur.')} />
+            {WINDOWS && <Toggle field="psNativeDualSense" label={t('Doğrudan bağlantı')} hint={t('Jiroskop, dokunmatik yüzey ve uyarlanabilir tetikler için gerekir. Sonraki akışta geçerli olur.')} />}
             <Toggle field="psTriggers" label={t('Uyarlanabilir tetikler')} />
-            <Slider field="psHapticStrength" label={t('Dokunsal geri bildirim gücü')} hint={t('0, kapalı demektir.')} min={0} max={100} step={5} unit="%" />
-            <HapticTest />
+            {WINDOWS && <Slider field="psHapticStrength" label={t('Dokunsal geri bildirim gücü')} hint={t('0, kapalı demektir.')} min={0} max={100} step={5} unit="%" />}
+            {WINDOWS && <HapticTest />}
             <Toggle field="dualSenseSpeaker" label={t('Tüm oyun sesini koldan çal')} hint={t('Ses çıkışı DualSense ise akışın bütün sesi kolun hoparlörüne gider. Oyunların kola özel efektlerini ayırmaz.')} />
             <SpeakerTest />
             <Toggle field="psVibration" label={t('Titreşim')} />

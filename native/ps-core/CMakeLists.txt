@@ -139,13 +139,33 @@ target_link_libraries(chiaki PUBLIC
 # --- the sidecar
 set(CORE_SRC src/main.c src/console.c src/microphone.c src/priority.c src/wifi.c src/qos.c src/nat.c src/crash_dump.c src/display.c src/remap.c src/media_server.c src/controller_io.c src/dualsense.c src/dualsense_report.c src/haptics.c)
 set(CORE_LIBS chiaki hid setupapi ole32 uuid dbghelp avrt winmm wlanapi qwave)
+
+# --- identity: version information and a manifest (src/core.rc.in), so the file
+# says what it is. An unsigned executable without them is what antivirus engines'
+# generic detections flag most often; the version comes from package.json.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/../../package.json" HC_PACKAGE)
+string(JSON HC_VERSION ERROR_VARIABLE HC_VERSION_ERROR GET "${HC_PACKAGE}" version)
+if(NOT HC_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
+	message(FATAL_ERROR "package.json has no usable version: ${HC_VERSION} ${HC_VERSION_ERROR}")
+endif()
+set(HC_VERSION_MAJOR ${CMAKE_MATCH_1})
+set(HC_VERSION_MINOR ${CMAKE_MATCH_2})
+set(HC_VERSION_PATCH ${CMAKE_MATCH_3})
+set(HC_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/src/core.manifest")
+configure_file(src/core.rc.in "${CMAKE_CURRENT_BINARY_DIR}/gen/core.rc" @ONLY)
+enable_language(RC)
+list(APPEND CORE_SRC "${CMAKE_CURRENT_BINARY_DIR}/gen/core.rc")
+
 add_executable(hargan-ps-core ${CORE_SRC})
 target_link_libraries(hargan-ps-core PRIVATE ${CORE_LIBS})
 target_include_directories(hargan-ps-core PRIVATE "${CH}/src")
 target_compile_options(hargan-ps-core PRIVATE -O2 -Wall -Wextra -Wno-unused-parameter)
 target_link_options(hargan-ps-core PRIVATE -static -s)
-set_target_properties(hargan-ps-core PROPERTIES
-	RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bin")
+# Shipped as hargan-cast-core.exe. Antivirus programs that quarantined the old,
+# identity-less hargan-ps-core.exe keep that path locked against any new file there,
+# so an update writing the old name would fail.
+set(HC_BIN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bin" CACHE PATH "Where hargan-cast-core.exe is written")
+set_target_properties(hargan-ps-core PROPERTIES OUTPUT_NAME hargan-cast-core RUNTIME_OUTPUT_DIRECTORY "${HC_BIN_DIR}")
 
 # Same program plus a capture-replay command, for end-to-end media tests. Never shipped.
 add_executable(hargan-ps-core-diag EXCLUDE_FROM_ALL ${CORE_SRC})
@@ -153,7 +173,7 @@ target_link_libraries(hargan-ps-core-diag PRIVATE ${CORE_LIBS})
 target_include_directories(hargan-ps-core-diag PRIVATE "${CH}/src")
 target_compile_definitions(hargan-ps-core-diag PRIVATE HARGAN_DIAG)
 target_link_options(hargan-ps-core-diag PRIVATE -static)
-set_target_properties(hargan-ps-core-diag PROPERTIES
+set_target_properties(hargan-ps-core-diag PROPERTIES OUTPUT_NAME hargan-cast-core-diag
 	RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../build/diag")
 
 # Byte-level tests of the DualSense formats; needs no controller.

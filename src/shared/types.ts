@@ -200,6 +200,8 @@ export type PsEvent =
   | { ev: 'connected' }
   | { ev: 'quit'; reason: string; detail: string; error: boolean }
   | { ev: 'dualsense'; transport?: 'usb' | 'bluetooth' }
+  /** The Mac's core: what the game asks of the controller, for the app to write (lib/dsOutput.ts). */
+  | { ev: 'dsFeedback'; kind: number; data: number[] }
 
 export interface NativeVideoStats {
   fps: number
@@ -250,7 +252,7 @@ export interface AccountsApi {
 }
 
 export interface HarganApi {
-  platform: { fullscreen(on: boolean): void; toggleFullscreen(): void; streaming(on: boolean): void; openExternal(url: string): void; openLicenses(): void; windows?: boolean; television?: boolean; log?(text: string): void; reportError?(text: string): void; exportDiagnostics?(): Promise<string | undefined>; networkTest?(): Promise<NetworkReport>; screenshot?(title: string): Promise<string | undefined>; saveClip?(title: string, data: ArrayBuffer): Promise<string>; showCapture?(file: string): void; takeLaunch?(): Promise<string | undefined>; dualSenseTriggers?(left: number, right: number): void; discord?: boolean; gameMode?: boolean; presence?(title: string, service: string): void; onLaunch?(cb: (target: string) => void): () => void; createShortcut?(key: string, name: string): Promise<string>; addToSteam?(key: string, name: string): Promise<number> }
+  platform: { fullscreen(on: boolean): void; toggleFullscreen(): void; streaming(on: boolean): void; openExternal(url: string): void; openLicenses(): void; windows?: boolean; mac?: boolean; television?: boolean; log?(text: string): void; reportError?(text: string): void; exportDiagnostics?(): Promise<string | undefined>; networkTest?(): Promise<NetworkReport>; screenshot?(title: string): Promise<string | undefined>; saveClip?(title: string, data: ArrayBuffer): Promise<string>; showCapture?(file: string): void; takeLaunch?(): Promise<string | undefined>; dualSenseTriggers?(left: number, right: number): void; discord?: boolean; gameMode?: boolean; presence?(title: string, service: string): void; onLaunch?(cb: (target: string) => void): () => void; createShortcut?(key: string, name: string): Promise<string>; addToSteam?(key: string, name: string): Promise<number> }
   settings: {
     get(): Promise<AppSettings>
     set(patch: Partial<AppSettings>): Promise<AppSettings>

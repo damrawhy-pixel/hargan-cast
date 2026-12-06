@@ -126,6 +126,8 @@ button { cursor: pointer; }
   padding: 0 150px 0 24px;
   -webkit-app-region: drag;
 }
+/* A Mac's window buttons are on the left (index.ts places them), and nothing is drawn on the right. */
+[data-os='mac'] .topbar { padding: 0 24px 0 96px; }
 .brand { display: inline-flex; border: 0; padding: 4px; background: none; -webkit-app-region: no-drag; transition: transform 200ms var(--spring); }
 .brand:hover { transform: scale(1.06); }
 .brand img { width: 30px; height: 30px; border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }

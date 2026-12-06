@@ -164,12 +164,18 @@ export default class PlayStationService {
 
   // Windows runs the desktop core; macOS the phone apps' core behind the same contract.
   private corePath() {
-    const name = process.platform === 'win32' ? 'hargan-ps-core.exe' : 'hargan-ps-core'
+    // Not hargan-ps-core.exe any more: antivirus programs that quarantined that file keep its path locked.
+    const name = process.platform === 'win32' ? 'hargan-cast-core.exe' : 'hargan-cast-core'
     return app.isPackaged ? path.join(process.resourcesPath, name) : path.join(app.getAppPath(), 'native', 'bin', name)
   }
 
   private ensureCore() {
     if (this.ready) return this.ready
+    // Antivirus programs quarantine the unsigned core now and then; say so instead of "spawn ENOENT".
+    if (!fs.existsSync(this.corePath())) {
+      log(`ps core: missing at ${this.corePath()}`)
+      return Promise.reject(new Error(t('PlayStation çekirdeği bulunamadı. Bir antivirüs programı karantinaya almış olabilir: karantinadan geri yükleyip Hargan Cast klasörünü istisnalara ekle ya da uygulamayı yeniden kur.')))
+    }
     this.ready = new Promise<void>((resolve, reject) => {
       // A crash leaves a small minidump next to the app's own (see crash_dump.c).
       const core = spawn(this.corePath(), [], {

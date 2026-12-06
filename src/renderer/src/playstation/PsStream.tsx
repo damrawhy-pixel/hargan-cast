@@ -3,7 +3,8 @@ import type { PsConsole, PsGame } from '../../../shared/types'
 import { StreamShell, type StreamQueue, type StreamStats } from '../components/StreamShell'
 import { fitFor, pictureActive, pictureLabel, pictureOptionsFor } from '../lib/picture'
 import { startVideoSurface, videoSurfaceSupported } from '../lib/videoSurface'
-import { MOBILE } from '../lib/platform'
+import { MAC, MOBILE } from '../lib/platform'
+import { FEEDBACK, feedbackOutput, sendToDualSense } from '../lib/dsOutput'
 import { routeDualSenseSpeaker } from '../lib/speaker'
 import { getSettings } from '../lib/useSettings'
 import { settingsFor } from '../../../shared/settings'
@@ -154,6 +155,9 @@ export function PsStream({ game, console: target, onExit }: Props) {
       } else if (e.ev === 'dualsense') {
         dualsense.current = e.transport
         setController(e.transport === 'usb' ? 'DualSense · USB' : e.transport === 'bluetooth' ? 'DualSense · Bluetooth' : undefined)
+      } else if (e.ev === 'dsFeedback' && MAC) {
+        const output = feedbackOutput(e.kind, e.data)
+        if (output) void sendToDualSense(output)
       }
     })
 
@@ -290,6 +294,8 @@ export function PsStream({ game, console: target, onExit }: Props) {
       disposed = true
       offEvents()
       teardown()
+      // The core's own reset may come after this page stopped listening: free the triggers here.
+      if (MAC) void sendToDualSense(feedbackOutput(FEEDBACK.RESET, [])!)
       void window.hc.ps.stop()
       window.hc.platform.streaming(false)
     }

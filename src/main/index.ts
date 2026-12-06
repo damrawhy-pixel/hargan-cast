@@ -141,7 +141,11 @@ function createWindow() {
     backgroundColor: '#05070d',
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 60 },
+    // Windows draws its buttons over the top bar's right end; a Mac's sit at the left,
+    // centred in the bar, with room left for them in the page (styles.css, data-os).
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 22, y: 25 } }
+      : { titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 60 } }),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       sandbox: true,

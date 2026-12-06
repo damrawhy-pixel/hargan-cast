@@ -4,6 +4,16 @@ import type { Message } from '../../../shared/i18n'
 
 export const RELEASES: { version: string; items: Message[] }[] = [
   {
+    version: '1.2.1',
+    items: [
+      "Mac'te uyarlanabilir tetikler, ışık çubuğu ve kol hoparlörü çalışır.",
+      "Mac'te pencere düğmeleri artık logonun üstüne binmiyor.",
+      "Mac ve telefonlarda Windows'a özgü metinler kalktı.",
+      'PlayStation çekirdeği kimlik bilgisi taşıyor; antivirüslerin onu yanlışlıkla silmesi azalır.',
+      'PlayStation çekirdeğini bir antivirüs silerse uygulama bunu açıkça söyler.',
+    ],
+  },
+  {
     version: '1.2.0',
     items: [
       'Akış sırasında Wi-Fi taraması durur; Wi-Fi takılmaları azalır.',
