@@ -29,7 +29,8 @@ export function AutoTune({ card }: { card?: boolean }) {
         <ul className="autotune-reasons">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
       ) : (
         <div className="autotune-actions">
-          <button className="primary" data-nav disabled={state === 'running'} onClick={() => void run()}>{state === 'running' ? t('Ölçülüyor') : t('Bu bilgisayara göre ayarla')}</button>
+          {/* On the home screen Play is the one filled button; the suggestion stays secondary there. */}
+          <button className={card ? 'ghost' : 'primary'} data-nav disabled={state === 'running'} onClick={() => void run()}>{state === 'running' ? t('Ölçülüyor') : t('Bu bilgisayara göre ayarla')}</button>
           {card && <button className="ghost" data-nav onClick={() => void updateSettings({ autoTuned: true })}>{t('Şimdi değil')}</button>}
         </div>
       )}

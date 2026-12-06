@@ -126,7 +126,7 @@ export const en = {
   "Akışta fare hareketsiz kalınca.": "While streaming, once the mouse stops moving.",
   "Yüklenirken oyun görselini göster": "Show game art while loading",
   "Arka planda canlı tut": "Keep alive in the background",
-  "Pencere arkadayken de akış yavaşlatılmaz.": "The stream isn't slowed down when the window is behind others.",
+  "Pencere arkadayken de akış yavaşlatılmaz.": "The stream keeps full speed while the window is behind others.",
   "Vulkan": "Vulkan",
   "Sorun yaşarsan kapat. Uygulama yeniden başlayınca geçerli olur.": "Turn off if you have problems. Takes effect after a restart.",
   "Ekran kartı kara listesini yok say": "Ignore the GPU blocklist",
