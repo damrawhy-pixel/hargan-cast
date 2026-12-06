@@ -48,6 +48,7 @@ const api: HarganApi = {
     signOut: invoke('xbox:signOut'),
     titles: invoke('xbox:titles'),
     library: invoke('xbox:library'),
+    recentlyAdded: invoke('xbox:recentlyAdded'),
     info: invoke('xbox:info'),
     startStream: invoke('xbox:startStream'),
     consoles: invoke('xbox:consoles'),
@@ -82,6 +83,7 @@ const api: HarganApi = {
     stop: invoke('ps:stop'),
     testHaptics: invoke('ps:testHaptics'),
     info: invoke('ps:info'),
+    catalogAdditions: invoke('ps:catalogAdditions'),
     routeSpeaker: invoke('ps:routeSpeaker'),
     // The NAT test lives in the Windows core.
     natTest: process.platform === 'win32' ? invoke('ps:natTest') : undefined,

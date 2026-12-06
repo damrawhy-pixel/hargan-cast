@@ -687,4 +687,7 @@ export const de: Record<Message, string> = {
   "PlayStation çekirdeğini bir antivirüs silerse uygulama bunu açıkça söyler.": "Entfernt ein Antivirenprogramm den PlayStation-Kern, sagt die App das jetzt deutlich.",
   "PlayStation çekirdeği kimlik bilgisi taşıyor; antivirüslerin onu yanlışlıkla silmesi azalır.": "Der PlayStation-Kern trägt jetzt seine Kennung, sodass Antivirenprogramme ihn viel seltener fälschlich entfernen.",
   "Arayüz sadeleşti: düz yüzeyler, tek düğme düzeni, daha sakin hareketler ve kısa açılış ekranı.": "Eine schlichtere Oberfläche: feste Flächen, ein einheitlicher Tastenstil, ruhigere Bewegungen und ein kurzer Startbildschirm.",
+  "Xbox Game Pass'e son eklenenler": "Neu im Xbox Game Pass",
+  "PS Plus kataloğuna son eklenenler": "Neu im PS Plus-Katalog",
+  "Xbox Game Pass'e ve PS Plus kataloğuna son eklenen oyunlar için yeni bölümler.": "Neue Bereiche für Spiele, die neu im Xbox Game Pass und im PS Plus-Katalog sind.",
 }

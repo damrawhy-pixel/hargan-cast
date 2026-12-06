@@ -88,6 +88,48 @@ export function xboxItem(title: XboxTitle): HubItem {
 
 const normalize = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
+// A name reduced to its plain letters and digits, the way a page slug keeps only those.
+const compact = (s: string) =>
+  s.toLowerCase().replace(/ı/g, 'i').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '')
+const PLATFORM_RANK: Record<string, number> = { ps5: 2, ps4: 1, ps3: 0 }
+
+/**
+ * Sony names a game by its page slug ("dragon-quest-iii"), the catalog by its full
+ * name, once per platform ("Dragon Quest III HD-2D Remake", PS4 and PS5). The best
+ * entry: the same name, else one that begins with it; Game Catalog, then PS5, then
+ * the shortest name. Slugs with no match are left out.
+ */
+export function matchPsSlugs(slugs: string[], items: HubItem[]): HubItem[] {
+  const named = items.filter((i) => i.ps).map((item) => ({ item, name: compact(item.name) }))
+  const found: HubItem[] = []
+  for (const slug of slugs) {
+    const want = compact(slug)
+    if (!want) continue
+    const best = named
+      .filter((c) => c.name.startsWith(want))
+      .sort(
+        (a, b) =>
+          Number(b.name === want) - Number(a.name === want) ||
+          Number(Boolean(b.item.ps?.plusCatalog)) - Number(Boolean(a.item.ps?.plusCatalog)) ||
+          (PLATFORM_RANK[b.item.ps!.platform] ?? 0) - (PLATFORM_RANK[a.item.ps!.platform] ?? 0) ||
+          a.name.length - b.name.length,
+      )[0]
+    if (best && !found.includes(best.item)) found.push(best.item)
+  }
+  return found
+}
+
+/** Game Pass lists product ids. Only games in the cloud catalog are kept: the rest cannot be streamed here. */
+export function matchXboxIds(ids: string[], items: HubItem[]): HubItem[] {
+  const byId = new Map(items.filter((i) => i.xbox?.cloud && i.xbox.productId).map((i) => [i.xbox!.productId.toUpperCase(), i]))
+  const found: HubItem[] = []
+  for (const id of ids) {
+    const item = byId.get(id.toUpperCase())
+    if (item && !found.includes(item)) found.push(item)
+  }
+  return found
+}
+
 // Cloud titles know how to stream, the account library knows what is owned;
 // they share no id, so the name is what ties them together.
 export function mergeXbox(cloud: XboxTitle[], library: XboxTitle[]): XboxTitle[] {

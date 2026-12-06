@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Library, SkeletonGrid, type LibraryFilter } from '../components/Library'
 import { SignIn } from '../components/SignIn'
-import type { HubItem } from '../lib/items'
+import { matchPsSlugs, type HubItem } from '../lib/items'
 import { loadPlayStation, useStore } from '../lib/store'
 import { useSettings } from '../lib/useSettings'
 import { t } from '../../../shared/i18n'
@@ -11,13 +11,14 @@ import { Consoles } from './Consoles'
 const TOKEN_PAGE = 'https://ca.account.sony.com/api/v1/ssocookie'
 
 // The catalog cannot say whether the account is subscribed, so that comes from the user.
-const buildFilters = (premium: boolean, favorites: Set<string>): LibraryFilter[] => [
+const buildFilters = (premium: boolean, favorites: Set<string>, added: HubItem[]): LibraryFilter[] => [
   { id: 'owned', label: t('Sahip olduklarım'), test: (i) => Boolean(i.ps?.isOwned) || (premium && i.action === 'play') },
   // Second, so the library still opens on what can be played.
   { id: 'favorites', label: t('Favoriler'), test: (i) => favorites.has(i.key) },
   { id: 'catalog', label: t('Akış kataloğu'), test: (i) => i.action === 'play' },
   { id: 'free', label: t('Ücretsiz'), test: (i) => Boolean(i.ps?.freeToPlay) },
   { id: 'plus', label: 'PS Plus', test: (i) => Boolean(i.ps?.plusCatalog) },
+  { id: 'new', label: t('PS Plus kataloğuna son eklenenler'), test: () => false, list: added },
   { id: 'ps5', label: 'PS5', test: (i) => i.ps?.platform === 'ps5' },
   { id: 'all', label: t('Tümü'), test: () => true },
 ]
@@ -37,7 +38,9 @@ export function PlayStationSpace({ onOpen, onPlayConsole }: Props) {
   const error = useStore((s) => s.psError)
   const { psPremium } = useSettings()
   const favoriteKeys = useStore((s) => s.favorites)
-  const filters = useMemo(() => buildFilters(psPremium, new Set(favoriteKeys)), [psPremium, favoriteKeys])
+  const newSlugs = useStore((s) => s.psNew)
+  const added = useMemo(() => matchPsSlugs(newSlugs, items), [newSlugs, items])
+  const filters = useMemo(() => buildFilters(psPremium, new Set(favoriteKeys), added), [psPremium, favoriteKeys, added])
   const [token, setToken] = useState('')
   const [tokenError, setTokenError] = useState<string>()
 

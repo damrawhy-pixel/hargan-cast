@@ -686,4 +686,7 @@ export const en = {
   "PlayStation çekirdeğini bir antivirüs silerse uygulama bunu açıkça söyler.": "If an antivirus removes the PlayStation core, the app now says so plainly.",
   "PlayStation çekirdeği kimlik bilgisi taşıyor; antivirüslerin onu yanlışlıkla silmesi azalır.": "The PlayStation core now carries its identity, so antivirus programs remove it by mistake far less often.",
   "Arayüz sadeleşti: düz yüzeyler, tek düğme düzeni, daha sakin hareketler ve kısa açılış ekranı.": "A plainer interface: solid surfaces, one button style, calmer motion and a short start-up screen.",
+  "Xbox Game Pass'e son eklenenler": "Recently added to Xbox Game Pass",
+  "PS Plus kataloğuna son eklenenler": "Recently added to the PS Plus catalog",
+  "Xbox Game Pass'e ve PS Plus kataloğuna son eklenen oyunlar için yeni bölümler.": "New sections for the games recently added to Xbox Game Pass and the PS Plus catalog.",
 } as const satisfies Record<string, string>

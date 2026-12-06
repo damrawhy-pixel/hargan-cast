@@ -24,6 +24,7 @@ import {
   signInUrl,
   storePageHasDetails,
   storePages,
+  fetchCatalogAdditions,
   streamArgs,
   type CatalogContext,
 } from './common'
@@ -334,6 +335,14 @@ export default class PlayStationService {
 
   datacenters(service: 'pscloud' | 'psnow'): PsDatacenter[] {
     return parseDatacenters(this.vault.get(datacentersKey(service), '[]'))
+  }
+
+  /** What Sony lists as new to the PS Plus Game Catalog this month: page slugs. */
+  async catalogAdditions(): Promise<string[]> {
+    return fetchCatalogAdditions(this.context, async (url) => {
+      const res = await net.fetch(url)
+      return res.ok ? res.text() : undefined
+    })
   }
 
   async info(game: PsGame): Promise<GameInfo> {

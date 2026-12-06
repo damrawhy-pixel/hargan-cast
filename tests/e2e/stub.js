@@ -70,8 +70,10 @@
     },
     xbox: {
       status: async () => ({ state: 'signedIn', hasCloud: true, gamertag: 'TestGamer' }),
-      titles: async () => games.slice(0, 400).map((g, i) => ({ titleId: 'T' + i, productId: g.productId, name: g.name, poster: g.imageUrl, categories: [], recent: i < 12 })),
+      titles: async () => games.slice(0, 400).map((g, i) => ({ titleId: 'T' + i, productId: g.productId, name: g.name, poster: g.imageUrl, categories: [], recent: i < 12, cloud: true, entitled: true })),
       library: async () => [], info: async () => ({ screenshots: [] }), activeSessions: async () => [], signIn: async () => {},
+      // Newest first, as Game Pass lists them; P999 is not in the cloud list.
+      recentlyAdded: async () => ['P7', 'P999', 'P3', 'p5'],
       onStatus: () => () => {}, signOut: async () => {},
       consoles: async () => [], startHomeStream: async () => '', achievements: async () => null, friends: async () => [],
     },
@@ -82,6 +84,8 @@
       onEvent: (cb) => { listeners.add(cb); return () => listeners.delete(cb) },
       stop: async () => {}, signOut: async () => {}, datacenters: async () => [], signIn: async () => {}, signInWithToken: async () => {},
       info: async () => ({ screenshots: [] }), testHaptics: async () => false, routeSpeaker: async () => false,
+      // As Sony's page names them: slugs of the stub's own names, one with no game.
+      catalogAdditions: async () => ['celik-ruh-15', 'yildiz-avcisi-5', 'no-such-game'],
       stream: async () => {
         fire({ ev: 'progress', stage: 'Test kaydı hazırlanıyor' })
         const capture = await makeCapture()

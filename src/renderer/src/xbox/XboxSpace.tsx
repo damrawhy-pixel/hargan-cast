@@ -1,18 +1,19 @@
 import { Library, SkeletonGrid, type LibraryFilter } from '../components/Library'
 import { SignIn } from '../components/SignIn'
-import type { HubItem } from '../lib/items'
+import { matchXboxIds, type HubItem } from '../lib/items'
 import { loadXbox, useStore } from '../lib/store'
 import { t } from '../../../shared/i18n'
 import type { XboxConsole, XboxTitle } from '../../../shared/types'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Friends } from './Friends'
 
-const filters = (favorites: Set<string>): LibraryFilter[] => [
+const filters = (favorites: Set<string>, added: HubItem[]): LibraryFilter[] => [
   // Everything this account can start right now, however it got access.
   { id: 'owned', label: t('Sahip olduklarım'), test: (i) => i.action === 'play' },
   // Second, so the library still opens on what can be played.
   { id: 'favorites', label: t('Favoriler'), test: (i) => favorites.has(i.key) },
   { id: 'gamepass', label: 'Game Pass', test: (i) => i.action === 'play' && !i.xbox?.owned },
+  { id: 'new', label: t("Xbox Game Pass'e son eklenenler"), test: () => false, list: added },
   { id: 'recent', label: t('Son oynananlar'), test: (i) => Boolean(i.xbox?.recent || i.xbox?.lastPlayed) },
   { id: 'all', label: t('Tümü'), test: () => true },
 ]
@@ -73,6 +74,8 @@ export function XboxSpace({ onOpen, onOpenSettings, onPlayConsole }: Props) {
   const loading = useStore((s) => s.xboxLoading)
   const error = useStore((s) => s.xboxError)
   const favoriteKeys = useStore((s) => s.favorites)
+  const newIds = useStore((s) => s.xboxNew)
+  const added = useMemo(() => matchXboxIds(newIds, items), [newIds, items])
 
   if (status.state !== 'signedIn') {
     return (
@@ -107,7 +110,7 @@ export function XboxSpace({ onOpen, onOpenSettings, onPlayConsole }: Props) {
         <Library
           title={t('Xbox kitaplığı')}
           items={items}
-          filters={filters(new Set(favoriteKeys))}
+          filters={filters(new Set(favoriteKeys), added)}
           onOpen={onOpen}
           toolbar={<button className="ghost" data-nav disabled={loading} onClick={loadXbox}>{t('Yenile')}</button>}
         />

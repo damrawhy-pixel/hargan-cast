@@ -687,4 +687,7 @@ export const ar: Record<Message, string> = {
   "PlayStation çekirdeğini bir antivirüs silerse uygulama bunu açıkça söyler.": "إذا أزال برنامج مكافحة فيروسات نواة PlayStation، يقول التطبيق ذلك بوضوح الآن.",
   "PlayStation çekirdeği kimlik bilgisi taşıyor; antivirüslerin onu yanlışlıkla silmesi azalır.": "تحمل نواة PlayStation الآن بيانات هويتها، فتقل كثيرًا إزالة برامج مكافحة الفيروسات لها عن طريق الخطأ.",
   "Arayüz sadeleşti: düz yüzeyler, tek düğme düzeni, daha sakin hareketler ve kısa açılış ekranı.": "واجهة أبسط: أسطح ثابتة ونمط واحد للأزرار وحركة أهدأ وشاشة بدء قصيرة.",
+  "Xbox Game Pass'e son eklenenler": "أُضيفت مؤخرًا إلى Xbox Game Pass",
+  "PS Plus kataloğuna son eklenenler": "أُضيفت مؤخرًا إلى كتالوج PS Plus",
+  "Xbox Game Pass'e ve PS Plus kataloğuna son eklenen oyunlar için yeni bölümler.": "أقسام جديدة للألعاب المضافة مؤخرًا إلى Xbox Game Pass وكتالوج PS Plus.",
 }

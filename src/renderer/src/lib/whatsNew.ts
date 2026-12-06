@@ -4,6 +4,10 @@ import type { Message } from '../../../shared/i18n'
 
 export const RELEASES: { version: string; items: Message[] }[] = [
   {
+    version: '1.3.0',
+    items: ["Xbox Game Pass'e ve PS Plus kataloğuna son eklenen oyunlar için yeni bölümler."],
+  },
+  {
     version: '1.2.2',
     items: ['Arayüz sadeleşti: düz yüzeyler, tek düğme düzeni, daha sakin hareketler ve kısa açılış ekranı.'],
   },

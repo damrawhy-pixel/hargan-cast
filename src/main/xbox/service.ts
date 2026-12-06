@@ -19,6 +19,8 @@ import { settingsFor, type AppSettings } from '../../shared/settings'
 // The application object the Xbox helpers call back into, plus the narrow API
 // the renderer talks to.
 const ACTIVE_SESSION_KEY = 'activeSession'
+// Game Pass's "Recently added" list on its public catalog service (its first entry names it).
+const RECENTLY_ADDED_LIST = 'f13cf6b4-57e6-4459-89df-6aec18cf0538'
 const RESUMABLE_STATES = new Set(['Provisioned', 'ReadyToConnect'])
 
 export default class XboxService {
@@ -371,6 +373,13 @@ export default class XboxService {
     const token = this.streamingTokens?.xCloudToken
     if (!token) throw new Error(t('Bu hesapta Cloud Gaming erişimi yok'))
     return new xCloudApi(this as any, token.getDefaultRegion().baseUri.substring(8), token.data.gsToken, 'cloud')
+  }
+
+  /** Game Pass's own "Recently added" list, newest first, as product ids. */
+  async recentlyAdded(): Promise<string[]> {
+    const { data } = await axios.get(`https://catalog.gamepass.com/sigls/v2?id=${RECENTLY_ADDED_LIST}&market=US&language=en-us`, { timeout: 15000 })
+    // The first entry describes the list itself; the games follow.
+    return Array.isArray(data) ? data.flatMap((entry: { id?: string }) => (entry.id ? [entry.id] : [])) : []
   }
 
   async titles(): Promise<XboxTitle[]> {

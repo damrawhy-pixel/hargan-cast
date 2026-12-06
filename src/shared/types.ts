@@ -264,6 +264,8 @@ export interface HarganApi {
     signOut(): Promise<void>
     titles(): Promise<XboxTitle[]>
     library(): Promise<XboxTitle[]>
+    /** Game Pass's "Recently added" list, newest first: product ids. */
+    recentlyAdded(): Promise<string[]>
     info(productId: string): Promise<GameInfo>
     startStream(titleId: string): Promise<string>
     /** The user's own consoles that allow remote play. */
@@ -295,6 +297,8 @@ export interface HarganApi {
     stop(): Promise<void>
     testHaptics(): Promise<boolean>
     info(game: PsGame): Promise<GameInfo>
+    /** Sony's list of games new to the PS Plus Game Catalog this month: page slugs. */
+    catalogAdditions(): Promise<string[]>
     routeSpeaker(): Promise<boolean>
     nativeVideo?: NativeVideoApi
     /** Desktop: can a console be reached through PSN from outside this network? */

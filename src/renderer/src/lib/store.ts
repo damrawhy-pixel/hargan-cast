@@ -13,6 +13,9 @@ interface State {
   xboxItems: HubItem[]
   xboxLoading: boolean
   xboxError?: string
+  /** Game Pass's "Recently added" product ids and Sony's new Game Catalog slugs, newest first. */
+  xboxNew: string[]
+  psNew: string[]
   recents: string[]
   favorites: string[]
   spotlight?: HubItem
@@ -33,6 +36,8 @@ let state: State = {
   // The live list takes seconds; the last one shows meanwhile.
   xboxItems: readSetting<XboxTitle[]>('xboxTitles', []).map(xboxItem),
   xboxLoading: false,
+  xboxNew: readSetting<string[]>('xboxNew', []),
+  psNew: readSetting<string[]>('psNew', []),
   recents: readSetting<string[]>('recents', []),
   favorites: readSetting<string[]>('favorites', []),
 }
@@ -56,6 +61,17 @@ function preloadArt(items: HubItem[]) {
 
 const clean = (e: Error) => e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
+// Each service's list of new games: kept when it fails, so the last one stays shown.
+function loadNew(key: 'xboxNew' | 'psNew', fetchList: () => Promise<string[]>) {
+  fetchList()
+    .then((list) => {
+      if (list.length === 0) return
+      writeSetting(key, list)
+      patch({ [key]: list })
+    })
+    .catch(() => {})
+}
+
 export function loadPlayStation(force = false) {
   if (state.psLoading) return
   patch({ psLoading: true, psError: undefined })
@@ -64,6 +80,8 @@ export function loadPlayStation(force = false) {
     .then((psCatalog) => {
       const psItems = psCatalog.games.map(psItem)
       patch({ psCatalog, psItems, psLoading: false })
+      // The core knows the account's region only once the catalog is in; the page follows it.
+      loadNew('psNew', () => window.hc.ps.catalogAdditions())
       // Browser storage holds a few megabytes; a catalog bigger than that is simply not kept.
       const cached = JSON.stringify(psCatalog.games)
       writeSetting('psGames', cached.length < PS_CACHE_LIMIT ? psCatalog.games : [])
@@ -82,6 +100,7 @@ export function loadXbox() {
     const merged = mergeXbox(titles.status === 'fulfilled' ? titles.value : [], library.status === 'fulfilled' ? library.value : [])
     const xboxItems = merged.map(xboxItem)
     patch({ xboxItems, xboxLoading: false, xboxError: failed ? clean(failed.reason) : undefined })
+    loadNew('xboxNew', () => window.hc.xbox.recentlyAdded())
     preloadArt(xboxItems)
     if (merged.length > 0) writeSetting('xboxTitles', merged)
     if (state.xbox.hasCloud) void window.hc.xbox.activeSessions().then((sessions) => patch({ xboxRunning: sessions[0] }))

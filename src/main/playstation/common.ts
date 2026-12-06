@@ -172,6 +172,37 @@ export function parseDatacenters(stored: string): PsDatacenter[] {
     .sort((a, b) => (a.rttMs ?? Infinity) - (b.rttMs ?? Infinity))
 }
 
+// --- new to the PS Plus Game Catalog ------------------------------------------
+
+/** Sony's monthly "What's new" page, in the account's locale, then in US English. */
+export const whatsNewPages = (context: CatalogContext) => [
+  `https://www.playstation.com/${context.lang}-${context.country.toLowerCase()}/ps-plus/whats-new/`,
+  'https://www.playstation.com/en-us/ps-plus/whats-new/',
+]
+
+/**
+ * The games the page lists as new to the Game Catalog this month, as their page
+ * slugs ("helldivers-2"), in the page's order. The section is found by its anchor
+ * ids, which are the same in every language; its headings are not.
+ */
+export function parseCatalogAdditions(html: string): string[] {
+  const start = html.indexOf('id="game-cat"')
+  if (start < 0) return []
+  const end = html.indexOf('id="monthly-games"', start)
+  const section = html.slice(start, end < 0 ? start + 60_000 : end)
+  return [...new Set([...section.matchAll(/href="\/[a-z]{2}-[a-z]{2}\/games\/([a-z0-9-]+)\/"/g)].map((m) => m[1]))]
+}
+
+/** The first of the pages that lists any, through the platform's own fetch. */
+export async function fetchCatalogAdditions(context: CatalogContext, get: (url: string) => Promise<string | undefined>) {
+  for (const page of whatsNewPages(context)) {
+    const html = await get(page).catch(() => undefined)
+    const slugs = html ? parseCatalogAdditions(html) : []
+    if (slugs.length) return slugs
+  }
+  return []
+}
+
 // --- store page -------------------------------------------------------------
 
 /** Store pages that may describe a game, best first, and the language to ask in. */

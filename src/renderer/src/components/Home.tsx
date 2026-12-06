@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { GameInfo } from '../../../shared/types'
 import { gameInfo, imageAt, knownInfo, ratingText } from '../lib/gameInfo'
-import { canStart, serviceLabel, type HubItem } from '../lib/items'
+import { canStart, matchPsSlugs, matchXboxIds, serviceLabel, type HubItem } from '../lib/items'
 import { clearXboxRunning, setSpotlight, useStore } from '../lib/store'
 import { useSettings } from '../lib/useSettings'
 import { locale, t } from '../../../shared/i18n'
@@ -82,6 +82,8 @@ export function Home({ onOpen, onPlay, onGo, onResume }: Props) {
   const xbox = useStore((s) => s.xbox)
   const recentKeys = useStore((s) => s.recents)
   const favoriteKeys = useStore((s) => s.favorites)
+  const xboxNew = useStore((s) => s.xboxNew)
+  const psNew = useStore((s) => s.psNew)
   const running = useStore((s) => s.xboxRunning)
   const { psPremium } = useSettings()
   const runningItem = running && xboxItems.find((i) => i.xbox?.titleId === running.titleId)
@@ -105,8 +107,10 @@ export function Home({ onOpen, onPlay, onGo, onResume }: Props) {
       xboxPlay: xboxPlay.slice(0, ROW_SIZE),
       psPlay: psItems.filter((i) => i.action === 'play').sort((a, b) => shuffleKey(a.key) - shuffleKey(b.key)).slice(0, ROW_SIZE),
       psFree: psItems.filter((i) => i.ps?.freeToPlay).slice(0, ROW_SIZE),
+      xboxNew: matchXboxIds(xboxNew, xboxItems).slice(0, ROW_SIZE),
+      psNew: matchPsSlugs(psNew, psItems).slice(0, ROW_SIZE),
     }
-  }, [psItems, xboxItems, recentKeys, favoriteKeys, psPremium])
+  }, [psItems, xboxItems, recentKeys, favoriteKeys, psPremium, xboxNew, psNew])
 
   const [selectedKey, setSelectedKey] = useState<string>()
   const selected = rows.launcher.find((i) => i.key === selectedKey) ?? rows.launcher[0]
@@ -233,6 +237,8 @@ export function Home({ onOpen, onPlay, onGo, onResume }: Props) {
       <div className="shelves">
         {rows.favorites.length > 0 && <Shelf title={t('Favoriler')}>{rows.favorites.map((i) => <GameTile key={i.key} item={i} onOpen={onOpen} showService />)}</Shelf>}
         {rows.recent.length > 0 && <Shelf title={t('Son oynadıkların')}>{rows.recent.map((i) => <GameTile key={i.key} item={i} onOpen={onOpen} showService />)}</Shelf>}
+        {rows.xboxNew.length > 0 && <Shelf title={t("Xbox Game Pass'e son eklenenler")} onAll={() => onGo('xbox')}>{rows.xboxNew.map((i) => <GameTile key={i.key} item={i} onOpen={onOpen} />)}</Shelf>}
+        {rows.psNew.length > 0 && <Shelf title={t('PS Plus kataloğuna son eklenenler')} onAll={() => onGo('playstation')}>{rows.psNew.map((i) => <GameTile key={i.key} item={i} onOpen={onOpen} />)}</Shelf>}
         {rows.xboxPlay.length > 0 && <Shelf title={t('Xbox · Oynayabileceklerin')} onAll={() => onGo('xbox')}>{rows.xboxPlay.map((i) => <GameTile key={i.key} item={i} onOpen={onOpen} />)}</Shelf>}
         {rows.psPlay.length > 0 && <Shelf title={t('PlayStation akış kataloğu')} onAll={() => onGo('playstation')}>{rows.psPlay.map((i) => <GameTile key={i.key} item={i} onOpen={onOpen} />)}</Shelf>}
         {rows.psFree.length > 0 && <Shelf title={t('Ücretsiz PlayStation oyunları')} onAll={() => onGo('playstation')}>{rows.psFree.map((i) => <GameTile key={i.key} item={i} onOpen={onOpen} />)}</Shelf>}

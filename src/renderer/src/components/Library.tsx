@@ -7,7 +7,11 @@ export interface LibraryFilter {
   id: string
   label: string
   test(item: HubItem): boolean
+  /** A view with an order of its own, newest first: shown as given rather than filtered from the library. */
+  list?: HubItem[]
 }
+
+const inView = (filter: LibraryFilter, items: HubItem[]) => filter.list ?? items.filter(filter.test)
 
 interface Props {
   title: string
@@ -40,7 +44,7 @@ export function Library({ title, items, filters, onOpen, toolbar }: Props) {
   const sentinel = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
 
-  const counts = useMemo(() => new Map(filters.map((f) => [f.id, items.filter(f.test).length])), [items, filters])
+  const counts = useMemo(() => new Map(filters.map((f) => [f.id, inView(f, items).length])), [items, filters])
 
   // Until a choice is made, open on the first view that has something to show.
   const filterId = picked ?? filters.find((f) => counts.get(f.id))?.id ?? filters[0].id
@@ -48,7 +52,7 @@ export function Library({ title, items, filters, onOpen, toolbar }: Props) {
   const visible = useMemo(() => {
     const filter = filters.find((f) => f.id === filterId) ?? filters[0]
     const q = deferredQuery.trim().toLocaleLowerCase('tr')
-    return items.filter((i) => filter.test(i) && (!q || matches(i.name, q)))
+    return inView(filter, items).filter((i) => !q || matches(i.name, q))
   }, [items, filters, filterId, deferredQuery])
 
   useEffect(() => {

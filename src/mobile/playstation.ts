@@ -21,6 +21,7 @@ import {
   storePages,
   streamArgs,
   type CatalogContext,
+  fetchCatalogAdditions,
 } from '../main/playstation/common'
 import { settingsFor, type AppSettings } from '../shared/settings'
 import type { GameInfo, PsCatalog, PsDatacenter, PsEvent, PsGame, PsStatus, PsStreamOptions, PsStreamStarted } from '../shared/types'
@@ -241,6 +242,14 @@ export default class MobilePlayStation {
 
   datacenters(service: 'pscloud' | 'psnow'): PsDatacenter[] {
     return parseDatacenters(this.vault.get(datacentersKey(service), '[]'))
+  }
+
+  /** What Sony lists as new to the PS Plus Game Catalog this month: page slugs. */
+  async catalogAdditions(): Promise<string[]> {
+    return fetchCatalogAdditions(this.context, async (url) => {
+      const res = await fetch(url)
+      return res.ok ? res.text() : undefined
+    })
   }
 
   async info(game: PsGame): Promise<GameInfo> {
