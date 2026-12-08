@@ -147,6 +147,7 @@ button { cursor: pointer; }
 @keyframes space-in-back { from { opacity: 0; } to { opacity: 1; } }
 @keyframes copy-in { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
 .space-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.space-body.signed-out { overflow-y: auto; }
 
 /* --- Home: the console's launcher row over full-screen game art ------------ */
 .home { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-bottom: 64px; scroll-behavior: smooth; scrollbar-width: none; }
@@ -580,8 +581,8 @@ button { cursor: pointer; }
 }
 
 /* Remote Play: the user's own consoles */
-.consoles { margin-bottom: 28px; }
-.consoles .shelf-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.consoles { margin-bottom: 28px; padding-inline: var(--gutter); }
+.consoles .shelf-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding-inline: 0; }
 .consoles .shelf-head h2 { margin-inline-end: auto; }
 .consoles .hint { color: var(--ink-soft); margin: 6px 0 0; }
 .console-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }

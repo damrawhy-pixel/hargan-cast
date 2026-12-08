@@ -46,7 +46,16 @@ test('PlayStation sign-in offers the browser fallback', async () => {
   await page.getByText('Pencere çalışmıyor mu? Tarayıcıyla bağlan').click()
   await page.getByPlaceholder('NPSSO').fill('not-a-token')
   await page.getByRole('button', { name: 'Bağlan', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('NPSSO')
+  await expect(page.locator('.signin').getByRole('alert')).toContainText('NPSSO')
+})
+
+test('own consoles can be added before a PlayStation sign-in', async () => {
+  await page.getByRole('tab', { name: 'PlayStation' }).click()
+  await expect(page.getByRole('button', { name: 'PlayStation ile giriş yap' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Konsolların' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Konsol ekle' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'İnternet üzerinden oyna' })).toHaveCount(0)
+  await shot('ps-signed-out-consoles')
 })
 
 test('settings switch the whole interface to English and back', async () => {

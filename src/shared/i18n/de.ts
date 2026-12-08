@@ -491,6 +491,7 @@ export const de: Record<Message, string> = {
   "Gelişmiş": "Erweitert",
   "PSN hesap kimliği (base64)": "PSN-Konto-ID (Base64)",
   "Boş bırakılırsa girişten alınır": "Leer gelassen, wird sie aus deiner Anmeldung übernommen",
+  "PlayStation girişi yoksa gerekli": "Ohne PlayStation-Anmeldung erforderlich",
   "Bağlanıyor": "Wird gekoppelt",
   "Bağla": "Koppeln",
   "Konsolların": "Deine Konsolen",

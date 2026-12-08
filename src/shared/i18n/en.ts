@@ -490,6 +490,7 @@ export const en = {
   "Gelişmiş": "Advanced",
   "PSN hesap kimliği (base64)": "PSN account id (base64)",
   "Boş bırakılırsa girişten alınır": "Taken from your sign-in when left empty",
+  "PlayStation girişi yoksa gerekli": "Required without a PlayStation sign-in",
   "Bağlanıyor": "Linking",
   "Bağla": "Link",
   "Konsolların": "Your consoles",

@@ -16,7 +16,7 @@ function stateText(found?: PsFoundConsole) {
   return t('Durumu bilinmiyor')
 }
 
-function LinkPanel({ found, onLinked, onCancel }: { found: PsFoundConsole; onLinked(c: PsConsole): void; onCancel(): void }) {
+function LinkPanel({ found, signedIn, onLinked, onCancel }: { found: PsFoundConsole; signedIn: boolean; onLinked(c: PsConsole): void; onCancel(): void }) {
   const [pin, setPin] = useState('')
   const [account, setAccount] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,11 +45,12 @@ function LinkPanel({ found, onLinked, onCancel }: { found: PsFoundConsole; onLin
         <li>{t('Ekranda görünen 8 haneli PIN’i buraya yaz.')}</li>
       </ol>
       <input inputMode="numeric" autoComplete="off" maxLength={9} value={pin} onChange={(e) => setPin(e.target.value)} placeholder="1234 5678" aria-label="PIN" data-nav autoFocus />
-      <details>
+      {/* Without a sign-in the account id cannot be looked up, so it is asked for up front. */}
+      <details open={!signedIn || undefined}>
         <summary>{t('Gelişmiş')}</summary>
         <label className="profile-row">
           <span>{t('PSN hesap kimliği (base64)')}</span>
-          <input autoComplete="off" value={account} onChange={(e) => setAccount(e.target.value)} placeholder={t('Boş bırakılırsa girişten alınır')} data-nav />
+          <input autoComplete="off" value={account} onChange={(e) => setAccount(e.target.value)} placeholder={signedIn ? t('Boş bırakılırsa girişten alınır') : t('PlayStation girişi yoksa gerekli')} data-nav />
         </label>
       </details>
       {error && <p className="error" role="alert">{error}</p>}
@@ -65,7 +66,7 @@ function LinkPanel({ found, onLinked, onCancel }: { found: PsFoundConsole; onLin
  * The user's own consoles: linked ones to play, wake or remove, and the ones on
  * the network that can be linked with the PIN the console shows.
  */
-export function Consoles({ onPlay }: { onPlay(console: PsConsole): void }) {
+export function Consoles({ onPlay, signedIn }: { onPlay(console: PsConsole): void; signedIn: boolean }) {
   const api = window.hc.ps.consoles
   const [linked, setLinked] = useState<PsConsole[]>([])
   const [found, setFound] = useState<PsFoundConsole[]>([])
@@ -150,8 +151,10 @@ export function Consoles({ onPlay }: { onPlay(console: PsConsole): void }) {
                 {here ? (
                   <button className="primary" data-nav disabled={here.state === 'standby'} onClick={() => onPlay(c)}>{t('Oyna')}</button>
                 ) : null}
-                {/* Not on this network: PSN can still reach it, even from another house. */}
-                <button className={here ? 'ghost' : 'primary'} data-nav onClick={() => onPlay({ ...c, outside: true })}>{t('İnternet üzerinden oyna')}</button>
+                {/* Not on this network: PSN can still reach it, even from another house, but only with a sign-in. */}
+                {signedIn && (
+                  <button className={here ? 'ghost' : 'primary'} data-nav onClick={() => onPlay({ ...c, outside: true })}>{t('İnternet üzerinden oyna')}</button>
+                )}
                 {here?.state !== 'ready' && (
                   <button className="ghost" data-nav disabled={waking === c.id} onClick={() => void wake(c)}>{waking === c.id ? t('Uyandırılıyor') : t('Uyandır')}</button>
                 )}
@@ -189,6 +192,7 @@ export function Consoles({ onPlay }: { onPlay(console: PsConsole): void }) {
       {linking && (
         <LinkPanel
           found={linking}
+          signedIn={signedIn}
           onCancel={() => setLinking(undefined)}
           onLinked={(c) => {
             setLinking(undefined)

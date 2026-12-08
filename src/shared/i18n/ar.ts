@@ -491,6 +491,7 @@ export const ar: Record<Message, string> = {
   "Gelişmiş": "متقدم",
   "PSN hesap kimliği (base64)": "معرّف حساب PSN (base64)",
   "Boş bırakılırsa girişten alınır": "يؤخذ من تسجيل دخولك إذا تُرك فارغًا",
+  "PlayStation girişi yoksa gerekli": "مطلوب دون تسجيل الدخول إلى PlayStation",
   "Bağlanıyor": "جارٍ الربط",
   "Bağla": "ربط",
   "Konsolların": "أجهزتك",

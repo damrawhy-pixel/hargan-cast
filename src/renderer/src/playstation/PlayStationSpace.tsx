@@ -45,40 +45,44 @@ export function PlayStationSpace({ onOpen, onPlayConsole }: Props) {
   const [tokenError, setTokenError] = useState<string>()
 
   if (status.state !== 'signedIn') {
+    // The own-console shelf stays reachable: finding, waking and playing at home need no PSN sign-in.
     return (
-      <SignIn
-        service="PlayStation"
-        state={status.state}
-        error={status.error}
-        lines={[t('Giriş Sony’nin kendi penceresinde yapılır, şifren bu uygulamaya hiç uğramaz.')]}
-        onSignIn={() => void window.hc.ps.signIn()}
-      >
-        <details className="fallback">
-          <summary>{t('Pencere çalışmıyor mu? Tarayıcıyla bağlan')}</summary>
-          <ol>
-            <li>{t('Normal tarayıcında Sony hesabına giriş yap.')}</li>
-            <li><button className="link" onClick={() => window.hc.platform.openExternal(TOKEN_PAGE)}>{t('Token sayfasını aç')}</button> {t('ve çıkan metni kopyala.')}</li>
-            <li>{t('Aşağıya yapıştır. Bu değer şifre gibidir, kimseyle paylaşma.')}</li>
-          </ol>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              window.hc.ps.signInWithToken(token).catch((err: Error) => setTokenError(clean(err)))
-            }}
-          >
-            <input type="password" autoComplete="off" data-nav value={token} onChange={(e) => setToken(e.target.value)} placeholder="NPSSO" />
-            <button className="ghost" disabled={!token}>{t('Bağlan')}</button>
-          </form>
-          {tokenError && <p className="error" role="alert">{tokenError}</p>}
-        </details>
-      </SignIn>
+      <div className="space-body signed-out">
+        <SignIn
+          service="PlayStation"
+          state={status.state}
+          error={status.error}
+          lines={[t('Giriş Sony’nin kendi penceresinde yapılır, şifren bu uygulamaya hiç uğramaz.')]}
+          onSignIn={() => void window.hc.ps.signIn()}
+        >
+          <details className="fallback">
+            <summary>{t('Pencere çalışmıyor mu? Tarayıcıyla bağlan')}</summary>
+            <ol>
+              <li>{t('Normal tarayıcında Sony hesabına giriş yap.')}</li>
+              <li><button className="link" onClick={() => window.hc.platform.openExternal(TOKEN_PAGE)}>{t('Token sayfasını aç')}</button> {t('ve çıkan metni kopyala.')}</li>
+              <li>{t('Aşağıya yapıştır. Bu değer şifre gibidir, kimseyle paylaşma.')}</li>
+            </ol>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                window.hc.ps.signInWithToken(token).catch((err: Error) => setTokenError(clean(err)))
+              }}
+            >
+              <input type="password" autoComplete="off" data-nav value={token} onChange={(e) => setToken(e.target.value)} placeholder="NPSSO" />
+              <button className="ghost" disabled={!token}>{t('Bağlan')}</button>
+            </form>
+            {tokenError && <p className="error" role="alert">{tokenError}</p>}
+          </details>
+        </SignIn>
+        <Consoles onPlay={onPlayConsole} signedIn={false} />
+      </div>
     )
   }
 
   return (
     <div className="space-body">
       {(catalog?.warning || error) && <p className="banner" role="alert">{error ?? catalog?.warning}</p>}
-      <Consoles onPlay={onPlayConsole} />
+      <Consoles onPlay={onPlayConsole} signedIn />
       {!catalog && loading && items.length === 0 ? (
         <SkeletonGrid />
       ) : (
