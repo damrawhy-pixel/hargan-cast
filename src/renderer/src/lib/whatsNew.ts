@@ -4,6 +4,17 @@ import type { Message } from '../../../shared/i18n'
 
 export const RELEASES: { version: string; items: Message[] }[] = [
   {
+    version: '1.3.1',
+    items: [
+      'Kendi PS5’inden Remote Play gerçek konsolda çalışıyor; resmi uygulamadaki gibi 360p ile 1080p arası.',
+      'Konsolunu PlayStation girişi yapmadan da bağlayıp evde oynayabilirsin.',
+      'Konsol dinlenme modundaysa Oyna önce onu uyandırır.',
+      'Kablolu bağlantıda Remote Play iki kat bit hızıyla, daha net akar.',
+      'Konsol bir görüntü ayarını açamazsa akış daha düşük ayarla kendiliğinden başlar ve bunu hatırlar.',
+      'Akış istatistiklerinde konsola olan gecikme görünür; her konsolun kendi ayarları var.',
+    ],
+  },
+  {
     version: '1.3.0',
     items: ["Xbox Game Pass'e ve PS Plus kataloğuna son eklenen oyunlar için yeni bölümler."],
   },
