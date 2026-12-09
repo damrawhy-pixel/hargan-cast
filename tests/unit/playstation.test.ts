@@ -11,7 +11,7 @@ import {
   storePages,
   streamArgs,
 } from '../../src/main/playstation/common'
-import { psQuit, psStage } from '../../src/renderer/src/playstation/stages'
+import { psQuit, psStage, videoRefused } from '../../src/renderer/src/playstation/stages'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import type { PsGame } from '../../src/shared/types'
 
@@ -131,5 +131,14 @@ describe('messages', () => {
   it('explains why a session ended', () => {
     expect(psQuit('Server shut down')).toContain('Sunucu')
     expect(psQuit('whatever')).toBe('PlayStation bağlantısı kesildi')
+  })
+
+  it('tells a console that could not start its picture from a dropped line', () => {
+    const detail = 'Nagare did not init! AvCap failed to initialize video: [InitResult:-6]'
+    expect(videoRefused(detail)).toBe(true)
+    expect(videoRefused('')).toBe(false)
+    expect(videoRefused()).toBe(false)
+    expect(psQuit('Remote has disconnected from Stream Connection', detail)).toContain('çözünürlüğü')
+    expect(psQuit('Remote has disconnected from Stream Connection', '')).toBe('Sunucu bağlantıyı kapattı')
   })
 })

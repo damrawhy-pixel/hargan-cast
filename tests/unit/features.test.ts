@@ -86,12 +86,25 @@ describe('PlayStation', () => {
     expect(atob(accountIdBase64('258')).charCodeAt(0)).toBe(2)
   })
 
-  it('asks a PS4 for 1080p at most and only a PS5 for HDR', () => {
+  it('asks any console for 1080p at most and only a PS5 for HDR', () => {
+    // An old setting from before the cap: a console refuses more than 1080p.
     const settings = { ...DEFAULT_SETTINGS, psRemoteResolution: 2160 }
     const ps4 = remoteStreamArgs({ address: '10.0.0.2', ps5: false }, { hevc: true, hdr: true }, settings)
     expect([ps4.resolution, ps4.hevc, ps4.hdr]).toEqual([1080, false, false])
     const ps5 = remoteStreamArgs({ address: '10.0.0.3', ps5: true }, { hevc: true, hdr: true }, settings)
-    expect([ps5.resolution, ps5.hevc, ps5.hdr, ps5.bitrate]).toEqual([2160, true, true, 40000])
+    expect([ps5.resolution, ps5.hevc, ps5.hdr, ps5.bitrate]).toEqual([1080, true, true, 15000])
+  })
+
+  it('offers the official app’s resolutions, each with its own bit rate', () => {
+    const rate = (r: number) => remoteStreamArgs({ address: '10.0.0.3', ps5: true }, { hevc: false }, { ...DEFAULT_SETTINGS, psRemoteResolution: r }).bitrate
+    expect([360, 540, 720, 1080].map(rate)).toEqual([2000, 6000, 10000, 15000])
+    expect(sanitizeSettings({ psRemoteResolution: 1440 }).psRemoteResolution).toBeUndefined()
+    expect(sanitizeSettings({ psRemoteResolution: 540 }).psRemoteResolution).toBe(540)
+  })
+
+  it('caps the resolution below the setting when a retry asks for less', () => {
+    const lower = remoteStreamArgs({ address: '10.0.0.3', ps5: true }, { hevc: false, maxResolution: 720 }, DEFAULT_SETTINGS)
+    expect([lower.resolution, lower.hevc, lower.hdr]).toEqual([720, false, false])
   })
 })
 

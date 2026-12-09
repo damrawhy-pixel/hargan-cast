@@ -23,6 +23,9 @@ const LANGUAGES: [string, string][] = [
 export const xboxResolutions = (): [number, string][] => [[720, '720p'], [1080, t('Yüksek')], [1081, t('En yüksek')]]
 export const videoFormats = (): [AppSettings['videoFormat'], string][] => [['', t('En boy oranını koru')], ['Stretch', t('Esnet')], ['Zoom', t('Yakınlaştır')], ['16:10', '16:10'], ['18:9', '18:9'], ['21:9', '21:9'], ['4:3', '4:3']]
 export const RESOLUTIONS: [number, string][] = [[720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']]
+// The official Remote Play app's steps; a console sends nothing above 1080p.
+export const remoteFrameRates = (): [number, string][] => [[60, t('Yüksek (60 kare/sn)')], [30, t('Standart (30 kare/sn)')]]
+export const remoteResolutions = (): [number, string][] => [[1080, t('1080p (en yüksek)')], [720, t('720p (yüksek)')], [540, t('540p (standart)')], [360, t('360p (düşük)')]]
 // Built per render: the words follow the interface language.
 export const psBitrates = (): [number, string][] => [[0, t('Otomatik')], ...[5000, 10000, 15000, 20000, 30000, 40000, 50000, 75000, 100000].map((b): [number, string] => [b, t('{n} Mb/sn', { n: b / 1000 })])]
 const psBitrateHint = () => t('Otomatik, çözünürlüğe göre seçer: 1080p için 20, 4K için 40 Mb/sn.')
@@ -555,16 +558,14 @@ export function SettingsPage({ active, onAbout }: { active: boolean; onAbout(): 
             <Choice field="psNowResolution" label={t('Çözünürlük')} options={RESOLUTIONS} />
             <Choice field="psNowBitrate" label={t('Bit hızı')} hint={psBitrateHint()} options={psBitrates()} />
             <Choice field="psNowDatacenter" label={t('Veri merkezi')} hint={dcHint(datacenters.now)} options={datacenterOptions(datacenters.now)} />
-            {!MOBILE && (
-              <>
-                <h3>{t('Kendi konsolun')}</h3>
-                <Choice field="psRemoteResolution" label={t('Çözünürlük')} hint={t('PS4 en fazla 1080p gönderir; 1080p yalnızca PS4 Pro’da.')} options={RESOLUTIONS} />
-                <Choice field="psRemoteBitrate" label={t('Bit hızı')} hint={t('Otomatik, çözünürlüğe göre seçer: 1080p için 15, 4K için 40 Mb/sn.')} options={psBitrates()} />
-                <Choice field="psRemoteFps" label={t('Kare hızı')} options={[[60, t('60 kare/sn')], [30, t('30 kare/sn')]]} />
-                <Toggle field="psMicrophone" label={t('Mikrofon')} hint={t('Kendi konsolundan oynarken sesli sohbet için mikrofonun konsola gider. İlk akışta mikrofon izni istenir; akış menüsünden susturulabilir.')} />
-                <Toggle field="psHdr" label={t('HDR')} hint={WINDOWS ? t("PS5'te, Windows'ta HDR açıkken ve ekran kartı HEVC 10 bit çözebiliyorsa çalışır. HDR akışı ekran kartının video yolundan gösterilir.") : t("PS5'te, ekran HDR gösterirken ve cihaz HEVC 10 bit çözebiliyorsa çalışır.")} />
-              </>
-            )}
+            {/* Phones play their own consoles too, so they get the same choices; the microphone is the desktop core's alone. */}
+            <h3>{t('Kendi konsolun')}</h3>
+            <Choice field="psRemoteResolution" label={t('Çözünürlük')} hint={t('Konsollar en fazla 1080p gönderir. PS4 en fazla 720p, PS4 Pro ve PS5 1080p. Bağlantı zayıfsa 540p ya da 360p seç.')} options={remoteResolutions()} />
+            <Choice field="psRemoteBitrate" label={t('Bit hızı')} hint={WINDOWS ? t('Otomatik, çözünürlüğe ve bağlantıya göre seçer: 1080p için kabloda 30, Wi-Fi’da 15 Mb/sn.') : t('Otomatik, çözünürlüğe göre seçer: 1080p için 15, 720p için 10, 540p için 6, 360p için 2 Mb/sn.')} options={psBitrates()} />
+            <Choice field="psRemoteFps" label={t('Kare hızı')} options={remoteFrameRates()} />
+            {!MOBILE && <Toggle field="psMicrophone" label={t('Mikrofon')} hint={t('Kendi konsolundan oynarken sesli sohbet için mikrofonun konsola gider. İlk akışta mikrofon izni istenir; akış menüsünden susturulabilir.')} />}
+            <Toggle field="psHdr" label={t('HDR')} hint={WINDOWS ? t("PS5'te, Windows'ta HDR açıkken ve ekran kartı HEVC 10 bit çözebiliyorsa çalışır. HDR akışı ekran kartının video yolundan gösterilir. Konsol reddederse akış HDR'siz açılır ve bu konsolda bir daha istenmez.") : t("PS5'te, ekran HDR gösterirken ve cihaz HEVC 10 bit çözebiliyorsa çalışır. Konsol reddederse akış HDR'siz açılır ve bu konsolda bir daha istenmez.")} />
+            <small className="setting-note">{t('Her konsolun kendi ayarları, Konsolların bölümündeki kartında.')}</small>
             <h3>{t('Akış')}</h3>
             {window.hc.ps.nativeVideo && (
               <>

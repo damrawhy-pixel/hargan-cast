@@ -4,7 +4,8 @@ import type { HubItem } from '../lib/items'
 import { updateSettings, useSettings } from '../lib/useSettings'
 import { videoSurfaceSupported } from '../lib/videoSurface'
 import { LayoutEditor, type LayoutValue } from './LayoutEditor'
-import { RESOLUTIONS, psBitrates, scalers, videoFormats, xboxBitrates, xboxResolutions } from './SettingsPage'
+import type { PsConsole } from '../../../shared/types'
+import { RESOLUTIONS, psBitrates, remoteFrameRates, remoteResolutions, scalers, videoFormats, xboxBitrates, xboxResolutions } from './SettingsPage'
 
 type Field = (typeof PROFILE_FIELDS)[number]
 
@@ -39,16 +40,18 @@ function ProfileChoice<K extends Field>({ field, label, options, profile, onChan
 const ON_OFF = (): [boolean, string][] => [[true, t('Açık')], [false, t('Kapalı')]]
 const SHARPNESS: [number, string][] = Array.from({ length: 11 }, (_, n) => [n, String(n)])
 
-/** Picture settings for this one game, on top of the general ones. */
-export function GameProfile({ item }: { item: HubItem }) {
+/** Picture settings for this one game, or for Remote Play from this one console, on top of the general ones. */
+export function GameProfile({ item, console: target }: { item?: HubItem; console?: PsConsole }) {
   const settings = useSettings()
-  const profile: Profile = settings.gameProfiles[item.key] ?? {}
+  // Remote Play reads a console's own settings under this key (PsStream, consoles.ts).
+  const key = item ? item.key : `console:${target!.id}`
+  const profile: Profile = settings.gameProfiles[key] ?? {}
   const custom = Object.keys(profile).length
 
   const save = (next: Profile) => {
     const all = { ...settings.gameProfiles }
-    if (Object.keys(next).length) all[item.key] = next
-    else delete all[item.key]
+    if (Object.keys(next).length) all[key] = next
+    else delete all[key]
     void updateSettings({ gameProfiles: all })
   }
   const change = <K extends Field>(field: K, value: AppSettings[K] | undefined) => {
@@ -76,22 +79,33 @@ export function GameProfile({ item }: { item: HubItem }) {
     save(next)
   }
 
-  const ps = item.ps
+  const ps = item?.ps
   // The app's shaders only run when it does the scaling itself.
   // (PlayStation falls back to them where the browser cannot feed a <video>.)
-  const shaders = settingsFor(settings, item.key).upscaler === 'shader' || (Boolean(item.ps) && !videoSurfaceSupported)
+  const shaders = settingsFor(settings, key).upscaler === 'shader' || ((Boolean(ps) || Boolean(target)) && !videoSurfaceSupported)
   const cloud = ps?.streamServiceType === 'pscloud'
   return (
     <details className="profile">
       <summary data-nav>
-        {t('Bu oyuna özel ayarlar')}
+        {target ? t('Bu konsola özel ayarlar') : t('Bu oyuna özel ayarlar')}
         {custom > 0 && <small>{t('{n} ayar değiştirildi', { n: custom })}</small>}
       </summary>
       <div className="profile-body">
-        {ps ? (
+        {target || ps ? (
           <>
-            <ProfileChoice field={cloud ? 'psCloudResolution' : 'psNowResolution'} label={t('Çözünürlük')} options={RESOLUTIONS} {...row} />
-            <ProfileChoice field={cloud ? 'psCloudBitrate' : 'psNowBitrate'} label={t('Bit hızı')} options={psBitrates()} {...row} />
+            {target ? (
+              <>
+                <ProfileChoice field="psRemoteResolution" label={t('Çözünürlük')} options={remoteResolutions()} {...row} />
+                <ProfileChoice field="psRemoteBitrate" label={t('Bit hızı')} options={psBitrates()} {...row} />
+                <ProfileChoice field="psRemoteFps" label={t('Kare hızı')} options={remoteFrameRates()} {...row} />
+                {target.ps5 && <ProfileChoice field="psHdr" label={t('HDR')} options={ON_OFF()} {...row} />}
+              </>
+            ) : (
+              <>
+                <ProfileChoice field={cloud ? 'psCloudResolution' : 'psNowResolution'} label={t('Çözünürlük')} options={RESOLUTIONS} {...row} />
+                <ProfileChoice field={cloud ? 'psCloudBitrate' : 'psNowBitrate'} label={t('Bit hızı')} options={psBitrates()} {...row} />
+              </>
+            )}
             {shaders && <ProfileChoice field="psFsr" label={t('Büyütme ve keskinleştirme')} options={ON_OFF()} {...row} />}
             {shaders && <ProfileChoice field="psScaler" label={t('Büyütme yöntemi')} options={scalers()} {...row} />}
             {shaders && <ProfileChoice field="psFsrSharpness" label={t('Keskinlik')} options={SHARPNESS} {...row} />}
@@ -113,14 +127,14 @@ export function GameProfile({ item }: { item: HubItem }) {
         <ProfileChoice field="framePacing" label={t('Kare zamanlaması')} options={[['latency', t('En düşük gecikme')], ['smooth', t('En akıcı görüntü')]]} {...row} />
         <ProfileChoice field="videoFormat" label={t('Görüntü biçimi')} options={videoFormats()} {...row} />
         <div className="profile-row">
-          <span>{t('Bu oyuna özel kol düzeni')}</span>
-          <button role="switch" aria-checked={ownLayout} aria-label={t('Bu oyuna özel kol düzeni')} className="switch" data-nav onClick={toggleLayout}>
+          <span>{target ? t('Bu konsola özel kol düzeni') : t('Bu oyuna özel kol düzeni')}</span>
+          <button role="switch" aria-checked={ownLayout} aria-label={target ? t('Bu konsola özel kol düzeni') : t('Bu oyuna özel kol düzeni')} className="switch" data-nav onClick={toggleLayout}>
             <span />
           </button>
         </div>
         {ownLayout && <LayoutEditor value={layout} onChange={(patch) => save({ ...profile, ...layout, ...patch })} />}
         {custom > 0 && (
-          <button className="ghost" data-nav onClick={() => void updateSettings({ gameProfiles: Object.fromEntries(Object.entries(settings.gameProfiles).filter(([k]) => k !== item.key)) })}>
+          <button className="ghost" data-nav onClick={() => void updateSettings({ gameProfiles: Object.fromEntries(Object.entries(settings.gameProfiles).filter(([k]) => k !== key)) })}>
             {t('Genel ayarlara dön')}
           </button>
         )}

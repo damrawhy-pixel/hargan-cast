@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { PsConsole, PsFoundConsole } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
+import { GameProfile } from '../components/GameProfile'
 
 const clean = (e: Error) => e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 // After a wake the console takes a while to come up; look for it this often, this long.
@@ -110,21 +111,31 @@ export function Consoles({ onPlay, signedIn }: { onPlay(console: PsConsole): voi
 
   if (!api) return null
 
+  /** Wakes the console and waits for it to come up; true once it is ready to play. */
   const wake = async (c: PsConsole) => {
     setWaking(c.id)
     setError(undefined)
+    let ready = false
     try {
       await api.wake(c.id)
       const until = Date.now() + WAKE_WAIT_MS
-      while (Date.now() < until) {
+      while (!ready && Date.now() < until) {
         await new Promise((r) => setTimeout(r, WAKE_POLL_MS))
         const list = await search()
-        if (list.find((f) => f.hostId === c.id)?.state === 'ready') break
+        ready = list.find((f) => f.hostId === c.id)?.state === 'ready'
       }
+      if (!ready) setError(t('Konsol uyanmadı. Dinlenme modunda internete bağlı kalma ve ağdan açılma ayarları açık mı?'))
     } catch (e) {
       setError(clean(e as Error))
     }
     setWaking(undefined)
+    return ready
+  }
+
+  // As the official app: a console in rest mode is woken first, then played.
+  const play = async (c: PsConsole, here?: PsFoundConsole) => {
+    if (here?.state !== 'standby') return onPlay(c)
+    if (await wake(c)) onPlay(c)
   }
 
   const forget = async (c: PsConsole) => setLinked(await api.forget(c.id))
@@ -149,17 +160,19 @@ export function Consoles({ onPlay, signedIn }: { onPlay(console: PsConsole): voi
               <small>{kind(c.ps5)} · {c.address} · {stateText(here)}</small>
               <div className="console-actions">
                 {here ? (
-                  <button className="primary" data-nav disabled={here.state === 'standby'} onClick={() => onPlay(c)}>{t('Oyna')}</button>
+                  <button className="primary" data-nav disabled={waking === c.id} onClick={() => void play(c, here)}>{waking === c.id ? t('Uyandırılıyor') : t('Oyna')}</button>
                 ) : null}
                 {/* Not on this network: PSN can still reach it, even from another house, but only with a sign-in. */}
                 {signedIn && (
                   <button className={here ? 'ghost' : 'primary'} data-nav onClick={() => onPlay({ ...c, outside: true })}>{t('İnternet üzerinden oyna')}</button>
                 )}
-                {here?.state !== 'ready' && (
+                {/* In rest mode Play wakes it; here only for a console the network does not show. */}
+                {!here && (
                   <button className="ghost" data-nav disabled={waking === c.id} onClick={() => void wake(c)}>{waking === c.id ? t('Uyandırılıyor') : t('Uyandır')}</button>
                 )}
                 <button className="ghost danger" data-nav onClick={() => void forget(c)}>{t('Kaldır')}</button>
               </div>
+              <GameProfile console={c} />
             </div>
           )
         })}

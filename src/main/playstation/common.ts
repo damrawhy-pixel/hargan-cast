@@ -131,13 +131,17 @@ export function validAccountId(text: string) {
   }
 }
 
-// kb/s per resolution on automatic; a home network takes more than the cloud's.
-const REMOTE_BITRATE: Record<number, number> = { 720: 10000, 1080: 15000, 1440: 30000, 2160: 40000 }
+// kb/s per resolution on automatic, as Chiaki's presets. The official app's choices end at
+// 1080p too: a PS5 or PS4 Pro refuses anything larger, a plain PS4 is moved to 720p by the core.
+const REMOTE_BITRATE: Record<number, number> = { 360: 2000, 540: 6000, 720: 10000, 1080: 15000 }
+// On a cable at home the line carries twice that with room to spare (1080p: 30 Mb/s is
+// about 60 KB a frame, half a millisecond on gigabit), and the picture loses its blocks.
+const REMOTE_BITRATE_CABLE: Record<number, number> = { 360: 3000, 540: 10000, 720: 20000, 1080: 30000 }
+const REMOTE_MAX = 1080
 
 /** The core's `remoteStream` command, minus its id and the console's keys. */
-export function remoteStreamArgs(target: { address: string; ps5: boolean }, opts: PsStreamOptions, settings: AppSettings) {
-  // A PS4 sends 1080p at most, and only the Pro does that.
-  const resolution = target.ps5 ? settings.psRemoteResolution : Math.min(settings.psRemoteResolution, 1080)
+export function remoteStreamArgs(target: { address: string; ps5: boolean }, opts: PsStreamOptions, settings: AppSettings, cable = false) {
+  const resolution = Math.min(settings.psRemoteResolution, REMOTE_MAX, opts.maxResolution ?? Infinity)
   return {
     host: target.address,
     ps5: target.ps5,
@@ -145,7 +149,7 @@ export function remoteStreamArgs(target: { address: string; ps5: boolean }, opts
     hdr: target.ps5 && opts.hevc && Boolean(opts.hdr),
     fps: settings.psRemoteFps,
     resolution,
-    bitrate: settings.psRemoteBitrate || (REMOTE_BITRATE[resolution] ?? REMOTE_BITRATE[1080]),
+    bitrate: settings.psRemoteBitrate || ((cable ? REMOTE_BITRATE_CABLE : REMOTE_BITRATE)[resolution] ?? REMOTE_BITRATE[1080]),
     packetLossMax: settings.psPacketLossMax,
     psChord: settings.psOptionsShareForPs,
     nativeDualSense: settings.psNativeDualSense,

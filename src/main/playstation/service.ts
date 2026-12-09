@@ -30,6 +30,7 @@ import {
 } from './common'
 import { HttpBridge } from './httpBridge'
 import { Consoles } from './consoles'
+import { onCable } from '../network'
 import { AccountShelf } from '../accounts'
 
 const PARTITION = 'persist:playstation'
@@ -462,6 +463,7 @@ export default class PlayStationService {
     },
     log,
     randomHex: (bytes) => crypto.randomBytes(bytes).toString('hex'),
+    onCable,
   })
 
   async stop() {

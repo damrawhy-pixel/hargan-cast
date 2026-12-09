@@ -10,7 +10,8 @@ import { getSettings } from '../lib/useSettings'
 import { settingsFor } from '../../../shared/settings'
 import { t } from '../../../shared/i18n'
 import { rumble, startInput } from './input'
-import { psQuit, psStage, reconnectable } from './stages'
+import { psQuit, psStage, reconnectable, videoRefused } from './stages'
+import { lowerStep, nothingLowered, rememberedPicture, rememberPicture, type Asked, type Lowered } from './pictureRetry'
 import type { View, WorkerCommand, WorkerEvent } from './stream.worker'
 
 const HEVC = { codec: 'hev1.1.6.L153.B0', hardwareAcceleration: 'prefer-hardware' } as const
@@ -20,6 +21,13 @@ const HEVC_10 = { codec: 'hev1.2.4.L153.B0', hardwareAcceleration: 'prefer-hardw
 // A stream that drops after it was playing is started again, with longer waits
 // between tries; a fourth drop in a row ends it.
 const RECONNECT_DELAYS_MS = [2000, 5000, 10000]
+// A console that cannot start the picture is asked again with less: no HDR, 1080p, H.264, then 720p.
+// It holds on to the refused session for 10 to 15 seconds, answering "in use" until then.
+const LOWER_PICTURE_DELAY_MS = 6000
+const BUSY_RETRY_MS = 4000
+const BUSY_TRIES = 4
+// The shown delay is the median of this many pings: one late answer is not the network.
+const PING_WINDOW = 5
 // The worker's words for the core going away under it, which a new session can fix.
 const MEDIA_LOST = 'PlayStation bağlantısı beklenmedik şekilde kesildi'
 
@@ -87,6 +95,15 @@ export function PsStream({ game, console: target, onExit }: Props) {
     let wasLive = false
     let attempts = 0
     let reconnecting = false
+    // What the last Remote Play try asked for, and what has been given up since,
+    // starting from what this console took last time.
+    let asked: Asked = { hdr: false, hevc: false, resolution: 0 }
+    let lower: Lowered = target ? rememberedPicture(target.id, settingsFor(getSettings(), key)) : nothingLowered()
+    let busyTries = 0
+    let generation = 0
+    // Remote Play's pings to the console, newest last; the median of the last few is shown.
+    const pings: number[] = []
+    const rtt = (fallback?: number) => (pings.length ? [...pings].sort((a, b) => a - b)[Math.floor(pings.length / 2)] : fallback)
 
     const leave = (error?: string) => {
       if (exiting.current) return
@@ -96,6 +113,8 @@ export function PsStream({ game, console: target, onExit }: Props) {
 
     // Everything one session owns; the stream itself (power, the core) outlives it.
     const teardown = () => {
+      // Whatever a try still has in flight now belongs to a finished session.
+      generation++
       resizer?.disconnect()
       stopInput?.()
       const old = worker
@@ -127,9 +146,51 @@ export function PsStream({ game, console: target, onExit }: Props) {
         void online().then(() => {
           if (disposed) return
           reconnecting = false
-          run().catch(failed)
+          start()
         })
       }, delay)
+    }
+
+    // A new try before any picture, once the console has let go of the last one.
+    const tryAgain = (delay: number, stage: string) => {
+      reconnecting = true
+      teardown()
+      setStats(undefined)
+      setStage(stage)
+      if (!system) setSurfaceKey((k) => k + 1)
+      setTimeout(() => {
+        if (disposed) return
+        reconnecting = false
+        start()
+      }, delay)
+    }
+
+    // Before any picture only: gives up one thing at a time, and only what the last try asked for.
+    const lowerPicture = () => {
+      if (disposed || reconnecting || wasLive) return false
+      const next = lowerStep(asked, lower)
+      if (!next) return false
+      lower = next
+      busyTries = 0
+      tryAgain(LOWER_PICTURE_DELAY_MS, t('Konsol bu görüntü ayarını açamadı, daha düşük ayarla deneniyor'))
+      return true
+    }
+
+    // The console keeps a closed session's slot for 10 to 15 seconds: one this app just
+    // refused, or one left by a stream that ended abruptly. Ask again until it lets go.
+    const stillBusy = (reason: string) => {
+      if (disposed || reconnecting || wasLive || !reason.includes('already in use') || busyTries >= BUSY_TRIES) return false
+      busyTries++
+      tryAgain(BUSY_RETRY_MS, t('Konsol önceki oturumu kapatıyor, bekleniyor ({n}/{max})', { n: busyTries, max: BUSY_TRIES }))
+      return true
+    }
+
+    // The first picture: a later drop is reconnected, and this console's working settings are kept.
+    const pictureShown = () => {
+      setLive(true)
+      wasLive = true
+      attempts = 0
+      if (target) rememberPicture(target.id, settingsFor(getSettings(), key), lower)
     }
 
     const failed = (e: Error) => {
@@ -145,13 +206,19 @@ export function PsStream({ game, console: target, onExit }: Props) {
         const { text, position } = psStage(e.stage)
         setStage(text)
         setQueue(position === undefined ? undefined : { position })
+      } else if (e.ev === 'rtt') {
+        pings.push(e.ms)
+        if (pings.length > PING_WINDOW) pings.shift()
       } else if (e.ev === 'connected') {
         setStage(t('Görüntü bekleniyor'))
         setQueue(undefined)
       } else if (e.ev === 'quit') {
+        if (e.error) window.hc.platform.log?.(`ps quit: ${e.reason}${e.detail ? ` (${e.detail})` : ''}`)
         if (!e.error) leave()
-        else if (reconnectable(e.reason)) reconnect(psQuit(e.reason))
-        else leave(psQuit(e.reason))
+        else if (target && videoRefused(e.detail) && lowerPicture()) return
+        else if (target && stillBusy(e.reason)) return
+        else if (reconnectable(e.reason)) reconnect(psQuit(e.reason, e.detail))
+        else leave(psQuit(e.reason, e.detail))
       } else if (e.ev === 'dualsense') {
         dualsense.current = e.transport
         setController(e.transport === 'usb' ? 'DualSense · USB' : e.transport === 'bluetooth' ? 'DualSense · Bluetooth' : undefined)
@@ -162,26 +229,27 @@ export function PsStream({ game, console: target, onExit }: Props) {
     })
 
     const run = async () => {
+      const mine = generation
       window.hc.platform.streaming(true)
       void routeDualSenseSpeaker().catch(() => {})
       const settings = settingsFor(getSettings(), key)
       const { psCodec, psVibration } = settings
       const wantsHevc = psCodec === 'h265' || (psCodec === 'auto' && (target ? target.ps5 : game!.streamServiceType === 'pscloud'))
-      const hevc = wantsHevc && (await playable(HEVC))
+      const hevc = wantsHevc && !lower.hevc && (await playable(HEVC))
       const wantsHdr = target ? target.ps5 && settings.psHdr : game!.streamServiceType === 'pscloud' && settings.psCloudHdr
-      const hdr = wantsHdr && system && hevc && hdrScreen() && (await playable(HEVC_10))
-      const started = target ? await window.hc.ps.consoles!.stream(target.id, { hevc, hdr, outside: target.outside }) : await window.hc.ps.stream(game!, { hevc, hdr })
+      const hdr = wantsHdr && !lower.hdr && system && hevc && hdrScreen() && (await playable(HEVC_10))
+      const maxResolution = lower.cap
+      asked = { hdr, hevc, resolution: Math.min(settings.psRemoteResolution, maxResolution ?? Infinity) }
+      const started = target ? await window.hc.ps.consoles!.stream(target.id, { hevc, hdr, outside: target.outside, maxResolution }) : await window.hc.ps.stream(game!, { hevc, hdr })
       if (disposed) return void window.hc.ps.stop()
+      if (mine !== generation) return
 
       if (native) {
         // The picture comes up under the page, which turns transparent over it.
         document.documentElement.classList.add('native-video')
         stopNative = native.onStats((s) => {
-          if (s.first) {
-            setLive(true)
-            wasLive = true
-            attempts = 0
-          } else setStats({ fps: s.fps, mbps: s.mbps, lost: 0, rttMs: started.rttMs, decodeMs: s.decodeMs, size: `${s.width}×${s.height} · ${t('doğrudan görüntü')}` })
+          if (s.first) pictureShown()
+          else setStats({ fps: s.fps, mbps: s.mbps, lost: 0, rttMs: rtt(started.rttMs), decodeMs: s.decodeMs, size: `${s.width}×${s.height} · ${t('doğrudan görüntü')}` })
         })
         await native.start({ hevc: started.codec === 'h265', width: started.width, height: started.height })
       }
@@ -198,6 +266,7 @@ export function PsStream({ game, console: target, onExit }: Props) {
 
       audio = new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 })
       await audio.audioWorklet.addModule('./pcm-worklet.js')
+      if (mine !== generation) return
       const player = new AudioWorkletNode(audio, 'pcm-player', { outputChannelCount: [2], processorOptions: { targetMs: settings.psAudioBufferMs } })
       const volume = audio.createGain()
       volume.gain.value = settings.audioVolume / 100
@@ -221,13 +290,10 @@ export function PsStream({ game, console: target, onExit }: Props) {
         if (msg.type === 'frame') surface ? surface.push(msg.frame) : msg.frame.close()
         // With the native picture the worker carries sound and input only; the picture's news comes from the phone.
         else if (native && (msg.type === 'firstFrame' || msg.type === 'stats')) return
-        else if (msg.type === 'firstFrame') {
-          setLive(true)
-          wasLive = true
-          attempts = 0
-        } else if (msg.type === 'stats') {
+        else if (msg.type === 'firstFrame') pictureShown()
+        else if (msg.type === 'stats') {
           const scaling = system ? t('ekran kartı büyütmesi') : msg.options ? pictureLabel(msg.options) : ''
-          setStats({ fps: msg.fps, mbps: msg.mbps, lost: msg.lost, rttMs: started.rttMs, decodeMs: msg.decodeMs, waitMs: msg.waitMs, gpuMs: msg.gpuMs, lightened: msg.lightened, jitterMs: msg.jitterMs, skipped: msg.skipped + (surface?.dropped() ?? 0), size: scaling ? `${msg.size} · ${scaling}` : msg.size })
+          setStats({ fps: msg.fps, mbps: msg.mbps, lost: msg.lost, rttMs: rtt(started.rttMs), decodeMs: msg.decodeMs, waitMs: msg.waitMs, gpuMs: msg.gpuMs, lightened: msg.lightened, jitterMs: msg.jitterMs, skipped: msg.skipped + (surface?.dropped() ?? 0), size: scaling ? `${msg.size} · ${scaling}` : msg.size })
         }
         // On phones the app rumbles the paired controller itself, straight from the session.
         else if (msg.type === 'rumble') psVibration && !MOBILE && rumble(msg.left, msg.right, nativeDualSense)
@@ -288,7 +354,15 @@ export function PsStream({ game, console: target, onExit }: Props) {
       })
     }
 
-    run().catch(failed)
+    // A try's failure counts only while it is the current one; a torn-down try fails quietly.
+    function start() {
+      const mine = generation
+      run().catch((e: Error) => {
+        if (mine === generation) failed(e)
+      })
+    }
+
+    start()
 
     return () => {
       disposed = true

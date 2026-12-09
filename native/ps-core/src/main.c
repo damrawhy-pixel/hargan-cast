@@ -18,6 +18,7 @@
 #include "priority.h"
 #include "wifi.h"
 #include "qos.h"
+#include "pinger.h"
 #include "nat.h"
 #include "remap.h"
 
@@ -644,6 +645,8 @@ static void video_profile_for(ChiakiConnectVideoProfile *p, int resolution, int 
 	memset(p, 0, sizeof(*p));
 	switch(resolution)
 	{
+		case 360: p->width = 640; p->height = 360; break;
+		case 540: p->width = 960; p->height = 540; break;
 		case 720: p->width = 1280; p->height = 720; break;
 		case 1440: p->width = 2560; p->height = 1440; break;
 		case 2160: p->width = 3840; p->height = 2160; break;
@@ -827,6 +830,15 @@ done:
 
 // --- Remote Play with the user's own console ---------------------------------
 
+// The network's share of the delay, a round trip to the console, for the stream's statistics.
+static void on_console_rtt(double ms)
+{
+	json_object *o = json_object_new_object();
+	json_object_object_add(o, "ev", json_object_new_string("rtt"));
+	json_object_object_add(o, "ms", json_object_new_double((double)(int)(ms * 10.0 + 0.5) / 10.0));
+	emit(o);
+}
+
 static unsigned __stdcall remote_thread(void *arg)
 {
 	StreamRequest *req = arg;
@@ -903,7 +915,11 @@ static unsigned __stdcall remote_thread(void *arg)
 	else
 		emit_event("progress", "stage", "Connecting to console");
 	InterlockedExchange(&remote_session, 1);
+	// At home only: through PSN the address is the far end of a punched hole, which may not answer pings.
+	if(!ps_addr[0])
+		pinger_start(req->host, on_console_rtt);
 	run_session(req, &info, reply, 0);
+	pinger_stop();
 	InterlockedExchange(&remote_session, 0);
 
 done:

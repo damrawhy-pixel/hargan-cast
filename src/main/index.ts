@@ -9,7 +9,7 @@ import { LAUNCH, PROTOCOL, launchTarget } from './launch'
 import { DISCORD_CLIENT_ID, setPresence } from './discord'
 import { exportDiagnostics } from './diagnostics'
 import { environmentLabel, GAME_MODE, UNDER_WINE } from './environment'
-import { networkTest } from './network'
+import { networkTest, onCable } from './network'
 import { log } from './log'
 import { resolveLanguage, setLanguage, t } from '../shared/i18n'
 import type { AppSettings } from '../shared/settings'
@@ -444,6 +444,8 @@ if (app.isPackaged) app.setAsDefaultProtocolClient(PROTOCOL)
 app.whenReady().then(() => {
   serveRenderer()
   restrictPermissions()
+  // Remote Play's automatic bit rate asks whether the PC is on a cable; the first answer takes a second or two.
+  void onCable()
 
   settings = new SettingsStore()
   if (UNDER_WINE) log(`running on ${environmentLabel()}`)

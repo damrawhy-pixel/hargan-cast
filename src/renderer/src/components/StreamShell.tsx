@@ -68,6 +68,9 @@ const PAD_B = 1
 const PAD_UP = 12
 const PAD_DOWN = 13
 
+// A running summary goes to the log this often, so a killed app still leaves numbers.
+const PROGRESS_LOG_MS = 30_000
+
 const FIT = { Stretch: 'fill', Zoom: 'cover' } as Record<string, string>
 
 /**
@@ -167,16 +170,26 @@ function useSessionReport(platform: string, key: string, title: string, live: bo
     if (stats.size) t.size = stats.size
   }, [stats, live])
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    let written = false
+    // The same line as at the end, marked as running: an app killed mid-stream still leaves it.
+    const line = (running: boolean) => {
       const t = totals.current
       const avg = (sum: number, n: number) => (n ? (sum / n).toFixed(1) : '-')
       const seconds = Math.round((Date.now() - started.current) / 1000)
       const toPicture = t.liveAt ? `${((t.liveAt - started.current) / 1000).toFixed(1)} s` : 'never'
       window.hc.platform.log?.(
-        `stream ${platform} "${title}": ${seconds} s, picture after ${toPicture}, fps avg ${avg(t.fps, t.samples)} min ${t.samples ? t.minFps : '-'}, ` +
+        `stream ${platform} "${title}"${running ? ' (running)' : ''}: ${seconds} s, picture after ${toPicture}, fps avg ${avg(t.fps, t.samples)} min ${t.samples ? t.minFps : '-'}, ` +
           `${avg(t.mbps, t.samples)} Mb/s, lost ${t.lost}, rtt ${avg(t.rtt, t.rttSamples)} ms, measured delay ${avg(t.total, t.totalSamples)} ms, decode ${avg(t.decode, t.decodeSamples)} ms, jitter ${avg(t.jitter, t.jitterSamples)} ms, skipped ${t.skipped}, ${t.size || '-'}`,
       )
+    }
+    const summarize = () => {
+      // Once: closing the window mid-stream fires pagehide, and the unmount may follow.
+      if (written) return
+      written = true
+      line(false)
+      const t = totals.current
+      const seconds = Math.round((Date.now() - started.current) / 1000)
       if (t.liveAt && t.samples >= 10)
         saveRecord({
           at: new Date(started.current).toISOString(),
@@ -194,9 +207,18 @@ function useSessionReport(platform: string, key: string, title: string, live: bo
           size: t.size,
           ...series.current,
         })
-    },
-    [platform, key, title],
-  )
+    }
+    // Closing the app during a stream unloads the page without unmounting it.
+    window.addEventListener('pagehide', summarize)
+    const progress = setInterval(() => {
+      if (totals.current.samples) line(true)
+    }, PROGRESS_LOG_MS)
+    return () => {
+      clearInterval(progress)
+      window.removeEventListener('pagehide', summarize)
+      summarize()
+    }
+  }, [platform, key, title])
 }
 
 // The services lower the stream's resolution on their own when the network

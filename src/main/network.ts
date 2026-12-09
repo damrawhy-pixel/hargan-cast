@@ -109,6 +109,26 @@ async function downloadMbps(): Promise<number | undefined> {
   return countFrom && seconds > 0.5 ? Math.round((counted * 8) / seconds / 1e6) : undefined
 }
 
+// Asked at each Remote Play start. PowerShell takes one to two seconds, which a stream
+// should not wait for: the last answer is given at once and a fresh one is asked
+// behind it. Only the first ask of a run (warmed at start-up) has to be waited for.
+const WIRED_FOR_MS = 60_000
+let wiredAt = 0
+let wiredAnswer: Promise<boolean> | undefined
+let wiredKnown: boolean | undefined
+
+/** True when the PC reaches its network over a cable (Windows only; false elsewhere). */
+export function onCable(): Promise<boolean> {
+  if (!wiredAnswer || Date.now() - wiredAt > WIRED_FOR_MS) {
+    wiredAt = Date.now()
+    wiredAnswer = adapter().then(
+      (a) => (wiredKnown = a?.kind === 'wired'),
+      () => (wiredKnown = false),
+    )
+  }
+  return wiredKnown === undefined ? wiredAnswer : Promise.resolve(wiredKnown)
+}
+
 export async function networkTest(targets: [string, string][]): Promise<NetworkReport> {
   // Latency first: a download running at the same time would inflate it.
   const [found, ...probes] = await Promise.all([adapter(), ...targets.map(([name, url]) => probe(name, url))])

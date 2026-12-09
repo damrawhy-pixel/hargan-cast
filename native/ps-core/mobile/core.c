@@ -573,6 +573,8 @@ static void video_profile_for(ChiakiConnectVideoProfile *p, int resolution, int 
 	memset(p, 0, sizeof(*p));
 	switch(resolution)
 	{
+		case 360: p->width = 640; p->height = 360; break;
+		case 540: p->width = 960; p->height = 540; break;
 		case 720: p->width = 1280; p->height = 720; break;
 		case 1440: p->width = 2560; p->height = 1440; break;
 		case 2160: p->width = 3840; p->height = 2160; break;

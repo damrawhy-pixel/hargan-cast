@@ -46,6 +46,8 @@ export interface ConsoleHost {
   log(text: string): void
   /** Random bytes as hex, from the platform's secure source. */
   randomHex(bytes: number): string
+  /** The PC is on a cable, which carries a higher automatic bit rate; absent where it cannot be told. */
+  onCable?(): Promise<boolean>
 }
 
 const basic = () => btoa(`${REMOTE_PLAY_CLIENT.id}:${REMOTE_PLAY_CLIENT.secret}`)
@@ -203,7 +205,12 @@ export class Consoles {
       })
       psn = { psnToken: token, psnUid: await this.psnUid(target, token), accountId: await this.accountId() }
     }
-    const reply = await this.host.call('remoteStream', { ...remoteStreamArgs(target, opts, settings), registKey: target.registKey, rpKey: target.rpKey, ...psn })
+    // Through PSN the far end is another house's line, whatever this PC is plugged into.
+    const cable = !opts.outside && (await this.host.onCable?.().catch(() => false)) === true
+    const args = remoteStreamArgs(target, opts, settings, cable)
+    // What was asked for, so a console that refuses the picture can be told apart from one that drops the line.
+    this.host.log(`ps remote: ${target.ps5 ? 'PS5' : 'PS4'} ${args.resolution}p ${args.fps} fps ${args.hdr ? 'HEVC HDR' : args.hevc ? 'HEVC' : 'H.264'} ${args.bitrate} kb/s${cable ? ' on cable' : ''}${opts.outside ? ' via PSN' : ''}`)
+    const reply = await this.host.call('remoteStream', { ...args, registKey: target.registKey, rpKey: target.rpKey, ...psn })
     const url = this.host.mediaUrl()
     if (!url) throw new Error(t('PlayStation çekirdeği beklenmedik şekilde kapandı'))
     return { url, codec: reply.codec, width: reply.width, height: reply.height }

@@ -113,6 +113,10 @@ export function tune(m: Machine, desktop = !MOBILE): Tuning {
   changes.psHdr = m.hdr && m.hevc10
   if (m.hdr && m.hevc10) reasons.push(t('Ekran HDR modunda ve ekran kartı 10 bit HEVC çözüyor: PS5’ten HDR istenecek.'))
 
+  // Remote Play runs over the home network, so the internet line says nothing about it,
+  // and a console sends 1080p at most: as the official app, the most it can send.
+  changes.psRemoteResolution = 1080
+
   if (m.downloadMbps !== undefined) {
     const bitrate = suggestedPsBitrate(m.downloadMbps)
     // 4K wants about 40 Mb/s, 1440p about 30; only when both the screen and the line carry it.
@@ -122,7 +126,6 @@ export function tune(m: Machine, desktop = !MOBILE): Tuning {
       changes.psNowBitrate = bitrate
     }
     changes.psCloudResolution = resolution
-    changes.psRemoteResolution = resolution
     changes.xboxResolution = m.downloadMbps >= 25 ? 1081 : 1080
     reasons.push(
       bitrate

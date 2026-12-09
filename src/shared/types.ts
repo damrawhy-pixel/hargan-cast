@@ -158,6 +158,8 @@ export interface PsStreamOptions {
   hdr?: boolean
   /** Remote Play from outside the home, brokered by PSN. */
   outside?: boolean
+  /** Remote Play: a lower cap than the setting, after the console could not start the picture. */
+  maxResolution?: number
 }
 
 export interface PsDatacenter {
@@ -199,6 +201,8 @@ export type PsEvent =
   | { ev: 'progress'; stage: string }
   | { ev: 'connected' }
   | { ev: 'quit'; reason: string; detail: string; error: boolean }
+  /** Remote Play at home: a ping's round trip to the console, once a second (Windows core only). */
+  | { ev: 'rtt'; ms: number }
   | { ev: 'dualsense'; transport?: 'usb' | 'bluetooth' }
   /** The Mac's core: what the game asks of the controller, for the app to write (lib/dsOutput.ts). */
   | { ev: 'dsFeedback'; kind: number; data: number[] }

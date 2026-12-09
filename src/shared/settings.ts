@@ -303,6 +303,7 @@ export const PROFILE_FIELDS = [
   'psNowBitrate',
   'psRemoteResolution',
   'psRemoteBitrate',
+  'psRemoteFps',
   'psHdr',
   'psFsr',
   'psScaler',
@@ -357,7 +358,8 @@ const CHOICES: { [K in keyof AppSettings]?: readonly AppSettings[K][] } = {
   colorAssist: ['off', 'protan', 'deutan', 'tritan'],
   psCodec: ['auto', 'h264', 'h265'],
   psScaler: ['fsr', 'lanczos'],
-  psRemoteResolution: [720, 1080, 1440, 2160],
+  // PS5 and PS4 Pro send 1080p at most and refuse anything larger (AvCap fails to start).
+  psRemoteResolution: [360, 540, 720, 1080],
   psRemoteFps: [30, 60],
   replaySeconds: [15, 30, 60, 120],
   xboxScaler: ['fsr', 'lanczos'],

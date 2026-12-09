@@ -35,7 +35,11 @@ export function psStage(stage: string) {
   }
 }
 
-export function psQuit(reason: string) {
+/** The console took the session but could not start its picture at the asked resolution, codec or HDR. */
+export const videoRefused = (detail = '') => /AvCap failed to initialize video|Nagare did not init/.test(detail)
+
+export function psQuit(reason: string, detail?: string) {
+  if (videoRefused(detail)) return t('Konsol görüntüyü başlatamadı. Ayarlar’da çözünürlüğü düşürmeyi ya da HDR’yi kapatmayı dene.')
   if (reason.includes('Server shut down')) return t('Sunucu kapandı, akış sona erdi')
   if (reason.includes('Remote has disconnected')) return t('Sunucu bağlantıyı kapattı')
   if (reason.includes('Connection Refused')) return t('Sunucu bağlantıyı reddetti')
