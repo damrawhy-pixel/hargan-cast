@@ -244,6 +244,76 @@ static void test_remap(void)
 	CHECK(keep.map[0] == 0 && keep.map[1] == 1);
 }
 
+static void test_extras(void)
+{
+	// Battery: low nibble tenths, high nibble 0 on battery, 1 charging, 2 full, else unknown.
+	uint8_t usb[64] = { 0x01 };
+	fill_payload(usb + 1);
+	DsInput in;
+	usb[1 + 52] = 0x07;
+	CHECK(ds_parse_input(usb, sizeof(usb), &in) && in.battery == 75 && !in.charging);
+	usb[1 + 52] = 0x13;
+	CHECK(ds_parse_input(usb, sizeof(usb), &in) && in.battery == 35 && in.charging);
+	usb[1 + 52] = 0x2a;
+	CHECK(ds_parse_input(usb, sizeof(usb), &in) && in.battery == 100 && in.charging);
+	usb[1 + 52] = 0x0a;
+	CHECK(ds_parse_input(usb, sizeof(usb), &in) && in.battery == 100);
+	usb[1 + 52] = 0xb0;
+	CHECK(ds_parse_input(usb, sizeof(usb), &in) && in.battery == DS_BATTERY_UNKNOWN);
+	// A report too short to hold the status byte says nothing about the battery.
+	CHECK(ds_parse_input(usb, 45, &in) && in.battery == DS_BATTERY_UNKNOWN);
+
+	// The mute button and an Edge's back buttons stay in the raw report; the state has no bit for them.
+	usb[1 + 9] = DS_BUTTON2_MUTE | DS_BUTTON2_EDGE_BACK_LEFT;
+	ds_parse_input(usb, sizeof(usb), &in);
+	CHECK(in.buttons[2] & DS_BUTTON2_MUTE);
+	CHECK(in.buttons[2] & DS_BUTTON2_EDGE_BACK_LEFT);
+	ChiakiControllerState s;
+	dualsense_fill_state(&in, &s);
+	CHECK(!(s.buttons & CHIAKI_CONTROLLER_BUTTON_PS));
+	remap_press(&s, 0);
+	CHECK(s.buttons & CHIAKI_CONTROLLER_BUTTON_CROSS);
+	remap_press(&s, 7);
+	CHECK(s.r2_state == 255);
+	uint32_t before = s.buttons;
+	remap_press(&s, -1);
+	remap_press(&s, 18);
+	CHECK(s.buttons == before);
+
+	// The mute light: flag 1 bit 0 and byte 8 of the common block.
+	DsOutput o = { 0 };
+	o.fields = DS_OUT_MIC_LED;
+	o.mic_led = 1;
+	uint8_t report[DS_BT_OUTPUT_SIZE];
+	CHECK(ds_build_output(&o, false, 0, report) == DS_USB_OUTPUT_SIZE);
+	CHECK(report[1 + 1] == 0x01 && report[1 + 8] == 1 && report[1 + 0] == 0);
+
+	// Bluetooth haptics: 142 bytes, the audio control and haptics packets, samples at 10, CRC at the end.
+	int8_t frames[DS_BT_HAPTICS_FRAMES * 2];
+	for(int i = 0; i < DS_BT_HAPTICS_FRAMES * 2; i++)
+		frames[i] = (int8_t)(i - 64);
+	uint8_t bt[DS_BT_HAPTICS_SIZE];
+	CHECK(ds_build_bt_haptics(frames, DS_BT_HAPTICS_FRAMES, 3, 9, 48, bt) == DS_BT_HAPTICS_SIZE);
+	CHECK(bt[0] == 0x32 && bt[1] == 0x30 && bt[2] == 0x91 && bt[3] == 0x04 && bt[4] == 0x66);
+	CHECK(bt[5] == 48 && bt[6] == 48 && bt[7] == 9 && bt[8] == 0xd2 && bt[9] == 0x40);
+	CHECK(memcmp(bt + 10, frames, sizeof(frames)) == 0);
+	uint8_t seed = 0xa2;
+	uint32_t crc = ~ds_crc32(ds_crc32(0xffffffffu, &seed, 1), bt, DS_BT_HAPTICS_SIZE - 4), stored;
+	memcpy(&stored, bt + DS_BT_HAPTICS_SIZE - 4, 4);
+	CHECK(crc == stored);
+	// Half a report: one block, the rest silent.
+	ds_build_bt_haptics(frames, DS_BT_HAPTICS_BLOCK_FRAMES, 0, 0, 48, bt);
+	CHECK(bt[8] == 0x92 && bt[10 + 64] == 0 && bt[10 + 127] == 0);
+	// More than a report holds is cut to one report.
+	CHECK(ds_build_bt_haptics(frames, 500, 0, 0, 48, bt) == DS_BT_HAPTICS_SIZE);
+
+	CHECK(ds_haptic_sample(32767, 1.0f) == 127);
+	CHECK(ds_haptic_sample(-32768, 1.0f) == -128);
+	CHECK(ds_haptic_sample(2560, 1.0f) == 10);
+	CHECK(ds_haptic_sample(2560, 0.5f) == 5);
+	CHECK(ds_haptic_sample(32767, 4.0f) == 127);
+}
+
 int main(void)
 {
 	test_remap();
@@ -251,6 +321,7 @@ int main(void)
 	test_output();
 	test_calibration();
 	test_haptics();
+	test_extras();
 	printf(failures ? "%d FAILED\n" : "all passed\n", failures);
 	return failures != 0;
 }

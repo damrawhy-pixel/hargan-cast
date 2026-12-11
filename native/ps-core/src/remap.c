@@ -79,3 +79,15 @@ void remap_apply(const PadLayout *layout, ChiakiControllerState *state)
 	if(layout->invert_y)
 		state->right_y = flip(state->right_y);
 }
+
+void remap_press(ChiakiControllerState *state, int standard_index)
+{
+	if(standard_index < 0 || standard_index >= REMAP_BUTTONS)
+		return;
+	if(standard_index == 6)
+		state->l2_state = 255;
+	else if(standard_index == 7)
+		state->r2_state = 255;
+	else
+		state->buttons |= STANDARD[standard_index];
+}

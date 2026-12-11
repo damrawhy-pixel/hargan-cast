@@ -5,6 +5,7 @@ import { MOBILE, WINDOWS } from '../lib/platform'
 import { videoSurfaceSupported } from '../lib/videoSurface'
 import { suggestedPsBitrate } from '../lib/bitrate'
 import { LayoutEditor } from './LayoutEditor'
+import { BUTTON_COUNT, buttonName } from '../lib/remap'
 import { StreamHistory } from './StreamHistory'
 import { AutoTune } from './AutoTune'
 import { TouchEditor } from './TouchEditor'
@@ -22,6 +23,30 @@ const LANGUAGES: [string, string][] = [
 ]
 export const xboxResolutions = (): [number, string][] => [[720, '720p'], [1080, t('Yüksek')], [1081, t('En yüksek')]]
 export const videoFormats = (): [AppSettings['videoFormat'], string][] => [['', t('En boy oranını koru')], ['Stretch', t('Esnet')], ['Zoom', t('Yakınlaştır')], ['16:10', '16:10'], ['18:9', '18:9'], ['21:9', '21:9'], ['4:3', '4:3']]
+/** A DualSense Edge's two back buttons, each assignable to any button; the Windows core reads them. */
+function EdgeBackButtons() {
+  const { psEdgeBack } = useSettings()
+  const [left, right] = psEdgeBack ? psEdgeBack.split(',').map(Number) : [-1, -1]
+  const set = (side: 0 | 1, value: number) => {
+    const next = side === 0 ? [value, right] : [left, value]
+    void updateSettings({ psEdgeBack: next.every((n) => n < 0) ? '' : next.join(',') })
+  }
+  const options = [[-1, t('Atanmamış')] as const, ...Array.from({ length: BUTTON_COUNT }, (_, i) => [i, buttonName(i)] as const)]
+  const row = (side: 0 | 1, label: string, value: number, hint?: string) => (
+    <Row label={label} hint={hint}>
+      <select data-nav aria-label={label} value={value} onChange={(e) => set(side, Number(e.target.value))}>
+        {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+      </select>
+    </Row>
+  )
+  return (
+    <>
+      {row(0, t('DualSense Edge sol arka düğme'), left, t('Arka düğmeye basınca seçtiğin düğmeye basılmış olur. Kolun kendi profilleri de çalışmaya devam eder.'))}
+      {row(1, t('DualSense Edge sağ arka düğme'), right)}
+    </>
+  )
+}
+
 export const RESOLUTIONS: [number, string][] = [[720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']]
 // The official Remote Play app's steps; a console sends nothing above 1080p.
 export const remoteFrameRates = (): [number, string][] => [[60, t('Yüksek (60 kare/sn)')], [30, t('Standart (30 kare/sn)')]]
@@ -586,6 +611,7 @@ export function SettingsPage({ active, onAbout }: { active: boolean; onAbout(): 
             <h3>{t('Giriş')}</h3>
             <Toggle field="psKeyboard" label={t('Klavye girişi')} />
             <Slider field="psDeadZone" label={t('Çubuk ölü bölgesi')} hint={t('DualSense dışındaki kollar için.')} min={0} max={30} step={1} unit="%" />
+            {WINDOWS && <EdgeBackButtons />}
             <Toggle field="psButtonsByPosition" label={t('Düğmeleri konuma göre eşle')} hint={t("Nintendo düzenli kollarda A/B ve X/Y'yi değiştirir.")} />
             <Toggle field="psOptionsShareForPs" label={t('Options + Share ile PS düğmesi')} hint={t('İkisine 2 saniye basılı tutunca PS düğmesi gönderilir.')} />
             {MOBILE && (
@@ -603,6 +629,7 @@ export function SettingsPage({ active, onAbout }: { active: boolean; onAbout(): 
             {WINDOWS && <Toggle field="psNativeDualSense" label={t('Doğrudan bağlantı')} hint={t('Jiroskop, dokunmatik yüzey ve uyarlanabilir tetikler için gerekir. Sonraki akışta geçerli olur.')} />}
             <Toggle field="psTriggers" label={t('Uyarlanabilir tetikler')} />
             {WINDOWS && <Slider field="psHapticStrength" label={t('Dokunsal geri bildirim gücü')} hint={t('0, kapalı demektir.')} min={0} max={100} step={5} unit="%" />}
+            {WINDOWS && <Toggle field="psBtHaptics" label={t('Bluetooth’ta gerçek dokunsal geri bildirim (deneysel)')} hint={t('Kol Bluetooth ile bağlıyken oyunun dokunsal efektlerini titreşime çevirmek yerine kola olduğu gibi gönderir. Kol kabul etmezse akış kendiliğinden titreşime döner. USB’de etkisi yok; orada zaten tam çalışır.')} />}
             {WINDOWS && <HapticTest />}
             <Toggle field="dualSenseSpeaker" label={t('Tüm oyun sesini koldan çal')} hint={t('Ses çıkışı DualSense ise akışın bütün sesi kolun hoparlörüne gider. Oyunların kola özel efektlerini ayırmaz.')} />
             <SpeakerTest />

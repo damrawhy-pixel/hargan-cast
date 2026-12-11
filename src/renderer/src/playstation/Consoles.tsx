@@ -84,9 +84,16 @@ export function Consoles({ onPlay, signedIn }: { onPlay(console: PsConsole): voi
       setSearching(true)
       try {
         const list = await api.discover(host)
+        const consoles = await api.list()
+        // A broadcast stays on this network; a linked console reached through a VPN
+        // (Tailscale, a router's own) is asked at its known address instead.
+        if (!host)
+          for (const c of consoles.filter((c) => !list.some((f) => f.hostId === c.id))) {
+            const direct = await api.discover(c.address).catch(() => [])
+            list.push(...direct.filter((d) => !list.some((f) => f.hostId === d.hostId)))
+          }
         setFound((old) => (host ? [...old.filter((f) => !list.some((n) => n.hostId === f.hostId)), ...list] : list))
         // A linked console that turns up at a new address (DHCP moved it) follows it.
-        const consoles = await api.list()
         for (const c of consoles) {
           const at = list.find((f) => f.hostId === c.id)
           if (at && at.address !== c.address) await api.moved(c.id, at.address)

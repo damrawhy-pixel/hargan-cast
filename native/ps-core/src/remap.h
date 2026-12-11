@@ -22,3 +22,5 @@ void remap_parse(PadLayout *layout, const char *text);
 
 /** Applies the layout to a state read straight from a DualSense. */
 void remap_apply(const PadLayout *layout, ChiakiControllerState *state);
+/** Presses one standard button (0-17) on top of a state, as an extra button assigned to it does. */
+void remap_press(ChiakiControllerState *state, int standard_index);

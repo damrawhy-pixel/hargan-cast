@@ -85,6 +85,7 @@ const api: HarganApi = {
     info: invoke('ps:info'),
     catalogAdditions: invoke('ps:catalogAdditions'),
     routeSpeaker: invoke('ps:routeSpeaker'),
+    micLed: invoke('ps:micLed'),
     // The NAT test lives in the Windows core.
     natTest: process.platform === 'win32' ? invoke('ps:natTest') : undefined,
     accounts: {

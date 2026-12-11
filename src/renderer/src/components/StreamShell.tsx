@@ -33,6 +33,21 @@ export interface StreamStats {
   jitterMs?: number
   /** Frames dropped to catch up, since the start. */
   skipped?: number
+  /** A DualSense the PlayStation core drives itself: its battery and what the game sent it. */
+  pad?: PadStats
+}
+
+export interface PadStats {
+  /** Percent; absent while the controller cannot tell. */
+  battery?: number
+  charging: boolean
+  /** Counts since the stream started: haptic frames with signal, trigger effects, rumbles, light changes. */
+  haptics: number
+  triggers: number
+  rumbles: number
+  lights: number
+  /** Haptics play on the controller's actuators (USB); otherwise they are rumble. */
+  audioHaptics: boolean
 }
 
 export interface StreamQueue {
@@ -67,6 +82,12 @@ const PAD_A = 0
 const PAD_B = 1
 const PAD_UP = 12
 const PAD_DOWN = 13
+
+// What the game sent the DualSense, for the log: says whether haptics and triggers were in play.
+const padLine = (p?: PadStats) =>
+  p
+    ? `, pad haptics ${p.haptics} (${p.audioHaptics ? 'actuators' : 'as rumble'}), triggers ${p.triggers}, rumble ${p.rumbles}, light ${p.lights}, battery ${p.battery ?? '-'}%${p.charging ? ' charging' : ''}`
+    : ''
 
 // A running summary goes to the log this often, so a killed app still leaves numbers.
 const PROGRESS_LOG_MS = 30_000
@@ -132,7 +153,7 @@ function useTouchControls() {
 function useSessionReport(platform: string, key: string, title: string, live: boolean, stats?: StreamStats) {
   const started = useRef(Date.now())
   const series = useRef({ fps: [] as number[], mbps: [] as number[], delay: [] as (number | null)[] })
-  const totals = useRef({ samples: 0, fps: 0, minFps: Infinity, mbps: 0, rtt: 0, rttSamples: 0, total: 0, totalSamples: 0, decode: 0, decodeSamples: 0, jitter: 0, jitterSamples: 0, skipped: 0, lost: 0, size: '', liveAt: 0 })
+  const totals = useRef({ samples: 0, fps: 0, minFps: Infinity, mbps: 0, rtt: 0, rttSamples: 0, total: 0, totalSamples: 0, decode: 0, decodeSamples: 0, jitter: 0, jitterSamples: 0, skipped: 0, lost: 0, size: '', liveAt: 0, pad: undefined as PadStats | undefined })
 
   useEffect(() => {
     if (live && !totals.current.liveAt) totals.current.liveAt = Date.now()
@@ -168,6 +189,7 @@ function useSessionReport(platform: string, key: string, title: string, live: bo
     t.skipped = Math.max(t.skipped, stats.skipped ?? 0)
     t.lost = Math.max(t.lost, stats.lost)
     if (stats.size) t.size = stats.size
+    if (stats.pad) t.pad = stats.pad
   }, [stats, live])
 
   useEffect(() => {
@@ -180,7 +202,7 @@ function useSessionReport(platform: string, key: string, title: string, live: bo
       const toPicture = t.liveAt ? `${((t.liveAt - started.current) / 1000).toFixed(1)} s` : 'never'
       window.hc.platform.log?.(
         `stream ${platform} "${title}"${running ? ' (running)' : ''}: ${seconds} s, picture after ${toPicture}, fps avg ${avg(t.fps, t.samples)} min ${t.samples ? t.minFps : '-'}, ` +
-          `${avg(t.mbps, t.samples)} Mb/s, lost ${t.lost}, rtt ${avg(t.rtt, t.rttSamples)} ms, measured delay ${avg(t.total, t.totalSamples)} ms, decode ${avg(t.decode, t.decodeSamples)} ms, jitter ${avg(t.jitter, t.jitterSamples)} ms, skipped ${t.skipped}, ${t.size || '-'}`,
+          `${avg(t.mbps, t.samples)} Mb/s, lost ${t.lost}, rtt ${avg(t.rtt, t.rttSamples)} ms, measured delay ${avg(t.total, t.totalSamples)} ms, decode ${avg(t.decode, t.decodeSamples)} ms, jitter ${avg(t.jitter, t.jitterSamples)} ms, skipped ${t.skipped}, ${t.size || '-'}${padLine(t.pad)}`,
       )
     }
     const summarize = () => {
@@ -224,6 +246,8 @@ function useSessionReport(platform: string, key: string, title: string, live: bo
 // The services lower the stream's resolution on their own when the network
 // struggles; say so for a moment, since the picture just gets softer otherwise.
 const NOTICE_MS = 6000
+// At or under this battery percentage the stream says so once.
+const LOW_BATTERY = 15
 const DROP_SHARE = 0.85
 
 function useResolutionNotice(live: boolean, size?: string) {
@@ -281,6 +305,18 @@ export function StreamShell({ platform, profileKey, title, stage, live, stats, q
     const timer = setTimeout(() => setLightNotice(undefined), NOTICE_MS)
     return () => clearTimeout(timer)
   }, [lightened])
+  // A low controller battery, said once a stream, while it can still be plugged in.
+  const [padNotice, setPadNotice] = useState<string>()
+  const warnedBattery = useRef(false)
+  const battery = stats?.pad?.battery
+  const charging = stats?.pad?.charging
+  useEffect(() => {
+    if (battery === undefined || charging || battery > LOW_BATTERY || warnedBattery.current) return
+    warnedBattery.current = true
+    setPadNotice(t('Kolun pili azaldı (%{n}). Kabloyla bağlarsan hem şarj olur hem dokunsal geri bildirim tam çalışır.', { n: battery }))
+    const timer = setTimeout(() => setPadNotice(undefined), NOTICE_MS)
+    return () => clearTimeout(timer)
+  }, [battery, charging])
   // Gyro aiming with a DualSense in Xbox games, on the desktop.
   const [gyro] = useState(() => ({ mode: settings.xboxGyro, sensitivity: settings.xboxGyroSensitivity, invertX: settings.xboxGyroInvertX, invertY: settings.xboxGyroInvertY }))
   useEffect(() => {
@@ -484,10 +520,11 @@ export function StreamShell({ platform, profileKey, title, stage, live, stats, q
           {stats.skipped ? <> · {t('atlanan')} <b>{stats.skipped}</b></> : null}
           {stats.size && <> · {stats.size}</>}
           {controller && <> · {controller}</>}
+          {stats.pad?.battery !== undefined && <> · {t('kol pili')} <b>%{stats.pad.battery}</b>{stats.pad.charging ? ` (${t('şarjda')})` : ''}</>}
         </div>
       )}
 
-      {(lightNotice ?? notice) && !menu && !toast && <div className="stream-notice" role="status">{lightNotice ?? notice}</div>}
+      {(padNotice ?? lightNotice ?? notice) && !menu && !toast && <div className="stream-notice" role="status">{padNotice ?? lightNotice ?? notice}</div>}
       {toast && !clean && (
         <div className="stream-notice stream-toast" role="status">
           {toast.text}

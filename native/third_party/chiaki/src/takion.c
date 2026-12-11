@@ -208,6 +208,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_connect(ChiakiTakion *takion, Chiaki
 	ChiakiErrorCode ret = CHIAKI_ERR_SUCCESS;
 
 	takion->log = info->log;
+	takion->audio_subtypes_seen = 0;
 	takion->close_socket = info->close_socket;
 	takion->version = info->protocol_version;
 	takion->service_type = chiaki_service_type_normalize(info->service_type);
@@ -1681,6 +1682,14 @@ static void takion_handle_packet_av(ChiakiTakion *takion, uint8_t base_type, uin
 		return;
 	}
 
+	// Hargan Cast: name each kind of audio stream once, so a log shows whether the
+	// console sends anything besides game sound and haptics (a controller speaker).
+	if(base_type == TAKION_PACKET_TYPE_AUDIO && packet.audio_subtype < 32 && !(takion->audio_subtypes_seen & (1u << packet.audio_subtype)))
+	{
+		takion->audio_subtypes_seen |= 1u << packet.audio_subtype;
+		CHIAKI_LOGI(takion->log, "audio stream type 0x%02x first seen", (unsigned int)packet.audio_subtype);
+	}
+
 	if(takion->cb)
 	{
 		ChiakiTakionEvent event = { 0 };
@@ -1772,6 +1781,7 @@ static ChiakiErrorCode av_packet_parse(bool v12, ChiakiTakionAVPacket *packet, C
 	if(v12 && !packet->is_video)
 	{
 		packet->is_haptics = *av == 0x02;
+		packet->audio_subtype = *av;
 		av += 1;
 		av_size -= 1;
 	}

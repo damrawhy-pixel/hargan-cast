@@ -6,6 +6,7 @@
 #include <chiaki/time.h>
 
 #include <windows.h>
+#include <mmsystem.h>
 #include <hidsdi.h>
 #include <process.h>
 #include <setupapi.h>
@@ -50,6 +51,8 @@ static HANDLE writer_wake, read_done;
 static volatile LONG running;
 
 static CRITICAL_SECTION output_lock;
+// Every write to the controller, from the light writer and the haptics sender alike.
+static CRITICAL_SECTION write_lock;
 static DsOutput pending;
 static uint8_t sequence;
 static bool lock_ready;
@@ -259,9 +262,12 @@ static void close_device(void)
 {
 	if(read_handle != INVALID_HANDLE_VALUE)
 		CloseHandle(read_handle);
+	// The haptics sender may be writing right now.
+	EnterCriticalSection(&write_lock);
 	if(write_handle != INVALID_HANDLE_VALUE)
 		CloseHandle(write_handle);
 	read_handle = write_handle = INVALID_HANDLE_VALUE;
+	LeaveCriticalSection(&write_lock);
 }
 
 // --- threads ---------------------------------------------------------------
@@ -289,6 +295,8 @@ static void queue_output(const DsOutput *change)
 		pending.player_bits = change->player_bits;
 	if(change->fields & DS_OUT_INTENSITY)
 		pending.intensity = change->intensity;
+	if(change->fields & DS_OUT_MIC_LED)
+		pending.mic_led = change->mic_led;
 	pending.fields |= change->fields;
 	LeaveCriticalSection(&output_lock);
 	SetEvent(writer_wake);
@@ -307,7 +315,9 @@ static void flush_output(void)
 	ds_build_output(&out, bluetooth, sequence, report);
 	sequence = (sequence + 1) & 0x0f;
 	DWORD written;
+	EnterCriticalSection(&write_lock);
 	WriteFile(write_handle, report, (DWORD)output_length, &written, NULL);
+	LeaveCriticalSection(&write_lock);
 }
 
 static unsigned __stdcall writer_main(void *arg)
@@ -362,12 +372,127 @@ static unsigned __stdcall reader_main(void *arg)
 			ChiakiControllerState state;
 			dualsense_fill_state(&input, &state);
 			update_motion(&input, &state);
-			state_callback(&state);
+			state_callback(&state, &input);
 		}
 
 		link_callback(NULL);
 		close_device();
 	}
+	return 0;
+}
+
+// --- Bluetooth haptics ------------------------------------------------------
+
+#define BT_HAPTICS_QUEUE (HAPTIC_STREAM_RATE / 10)      // 100 ms; older frames are dropped
+#define BT_HAPTICS_PREFILL (HAPTIC_STREAM_RATE * 32 / 1000) // 32 ms ahead before sending starts
+#define BT_HAPTICS_CONTROLLER_QUEUE 48                  // frames the controller is asked to buffer
+#define BT_HAPTICS_MAX_FAILURES 50
+#define HAPTIC_STREAM_RATE 3000
+
+static HANDLE haptics_thread;
+static CRITICAL_SECTION haptics_lock;
+static volatile LONG bt_haptics_enabled, bt_haptics_failed;
+static int8_t bt_queue[BT_HAPTICS_QUEUE * 2];
+static size_t bt_read, bt_count;
+
+void dualsense_set_bt_haptics(bool enabled)
+{
+	InterlockedExchange(&bt_haptics_enabled, enabled ? 1 : 0);
+	InterlockedExchange(&bt_haptics_failed, 0);
+	if(!lock_ready)
+		return;
+	EnterCriticalSection(&haptics_lock);
+	bt_read = bt_count = 0;
+	LeaveCriticalSection(&haptics_lock);
+}
+
+bool dualsense_push_bt_haptics(const int16_t *stereo, size_t frames, float gain)
+{
+	if(!lock_ready || !bluetooth || !InterlockedCompareExchange(&bt_haptics_enabled, 0, 0) || InterlockedCompareExchange(&bt_haptics_failed, 0, 0)
+		|| !InterlockedCompareExchange(&running, 0, 0) || output_length < DS_BT_HAPTICS_SIZE)
+		return false;
+	EnterCriticalSection(&haptics_lock);
+	for(size_t i = 0; i < frames; i++)
+	{
+		if(bt_count == BT_HAPTICS_QUEUE)
+		{
+			// Full: the oldest frame goes, so the feel stays in time with the picture.
+			bt_read = (bt_read + 1) % BT_HAPTICS_QUEUE;
+			bt_count--;
+		}
+		size_t at = (bt_read + bt_count) % BT_HAPTICS_QUEUE;
+		bt_queue[at * 2] = ds_haptic_sample(stereo[i * 2], gain);
+		bt_queue[at * 2 + 1] = ds_haptic_sample(stereo[i * 2 + 1], gain);
+		bt_count++;
+	}
+	LeaveCriticalSection(&haptics_lock);
+	return true;
+}
+
+// Sends one report every 21.3 ms (64 frames at 3 kHz) while frames are queued.
+static unsigned __stdcall haptics_main(void *arg)
+{
+	SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+	timeBeginPeriod(1);
+	LARGE_INTEGER frequency, now;
+	QueryPerformanceFrequency(&frequency);
+	const LONGLONG period = frequency.QuadPart * DS_BT_HAPTICS_FRAMES / HAPTIC_STREAM_RATE;
+	LONGLONG next = 0;
+	bool sending = false;
+	uint8_t seq = 0, counter = 0;
+	int failures = 0;
+
+	while(InterlockedCompareExchange(&running, 0, 0))
+	{
+		QueryPerformanceCounter(&now);
+		if(next && now.QuadPart < next)
+		{
+			DWORD wait = (DWORD)((next - now.QuadPart) * 1000 / frequency.QuadPart);
+			Sleep(wait ? wait : 0);
+			continue;
+		}
+		// Behind by more than a few periods (the PC stalled): start the clock again.
+		next = (!next || now.QuadPart - next > period * 4) ? now.QuadPart + period : next + period;
+
+		int8_t frames[DS_BT_HAPTICS_FRAMES * 2];
+		size_t taken = 0;
+		EnterCriticalSection(&haptics_lock);
+		if(!sending && bt_count >= BT_HAPTICS_PREFILL)
+			sending = true;
+		if(sending)
+		{
+			taken = bt_count < DS_BT_HAPTICS_FRAMES ? bt_count : DS_BT_HAPTICS_FRAMES;
+			for(size_t i = 0; i < taken; i++)
+			{
+				frames[i * 2] = bt_queue[bt_read * 2];
+				frames[i * 2 + 1] = bt_queue[bt_read * 2 + 1];
+				bt_read = (bt_read + 1) % BT_HAPTICS_QUEUE;
+			}
+			bt_count -= taken;
+			if(taken == 0)
+				sending = false;
+		}
+		LeaveCriticalSection(&haptics_lock);
+		if(!taken)
+			continue;
+
+		uint8_t report[MAX_OUTPUT_REPORT] = { 0 };
+		ds_build_bt_haptics(frames, taken, seq, counter, BT_HAPTICS_CONTROLLER_QUEUE, report);
+		seq = (seq + 1) & 0x0f;
+		counter = (uint8_t)(counter + (taken > DS_BT_HAPTICS_BLOCK_FRAMES ? 2 : 1));
+		DWORD written = 0;
+		EnterCriticalSection(&write_lock);
+		BOOL ok = write_handle != INVALID_HANDLE_VALUE && WriteFile(write_handle, report, (DWORD)output_length, &written, NULL);
+		LeaveCriticalSection(&write_lock);
+		failures = ok ? 0 : failures + 1;
+		if(failures >= BT_HAPTICS_MAX_FAILURES)
+		{
+			// This controller or driver will not take them: back to rumble for this stream.
+			InterlockedExchange(&bt_haptics_failed, 1);
+			failures = 0;
+		}
+	}
+	timeEndPeriod(1);
 	return 0;
 }
 
@@ -378,6 +503,8 @@ void dualsense_start(DualSenseStateCallback state_cb, DualSenseLinkCallback link
 	if(!lock_ready)
 	{
 		InitializeCriticalSection(&output_lock);
+		InitializeCriticalSection(&write_lock);
+		InitializeCriticalSection(&haptics_lock);
 		InitializeCriticalSection(&motion_lock);
 		writer_wake = CreateEvent(NULL, FALSE, FALSE, NULL);
 		read_done = CreateEvent(NULL, TRUE, FALSE, NULL);
@@ -392,6 +519,7 @@ void dualsense_start(DualSenseStateCallback state_cb, DualSenseLinkCallback link
 
 	reader_thread = (HANDLE)_beginthreadex(NULL, 0, reader_main, NULL, 0, NULL);
 	writer_thread = (HANDLE)_beginthreadex(NULL, 0, writer_main, NULL, 0, NULL);
+	haptics_thread = (HANDLE)_beginthreadex(NULL, 0, haptics_main, NULL, 0, NULL);
 }
 
 void dualsense_stop(void)
@@ -401,7 +529,7 @@ void dualsense_stop(void)
 
 	// Hand the controller back with nothing left stuck on it.
 	DsOutput off = { 0 };
-	off.fields = DS_OUT_RUMBLE | DS_OUT_TRIGGERS | DS_OUT_LED | DS_OUT_PLAYER;
+	off.fields = DS_OUT_RUMBLE | DS_OUT_TRIGGERS | DS_OUT_LED | DS_OUT_PLAYER | DS_OUT_MIC_LED;
 	off.trigger_left_mode = off.trigger_right_mode = 0x05;
 	off.led[2] = 0x40;
 	queue_output(&off);
@@ -411,8 +539,11 @@ void dualsense_stop(void)
 	SetEvent(writer_wake);
 	WaitForSingleObject(writer_thread, INFINITE);
 	WaitForSingleObject(reader_thread, INFINITE);
+	WaitForSingleObject(haptics_thread, INFINITE);
 	CloseHandle(writer_thread);
 	CloseHandle(reader_thread);
+	CloseHandle(haptics_thread);
+	haptics_thread = NULL;
 }
 
 void dualsense_set_rumble(uint8_t left, uint8_t right)
@@ -457,4 +588,12 @@ void dualsense_set_intensity(uint8_t intensity)
 	o.fields = DS_OUT_INTENSITY;
 	o.intensity = intensity;
 	queue_output(&o);
+}
+
+void dualsense_set_mic_led(bool on)
+{
+	DsOutput change = { 0 };
+	change.fields = DS_OUT_MIC_LED;
+	change.mic_led = on ? 1 : 0;
+	queue_output(&change);
 }

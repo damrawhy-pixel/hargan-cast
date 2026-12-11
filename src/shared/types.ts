@@ -203,6 +203,10 @@ export type PsEvent =
   | { ev: 'quit'; reason: string; detail: string; error: boolean }
   /** Remote Play at home: a ping's round trip to the console, once a second (Windows core only). */
   | { ev: 'rtt'; ms: number }
+  /** The DualSense the Windows core drives: what reached it so far, and its battery, every 5 s. */
+  | { ev: 'padStats'; haptics: number; triggers: number; rumbles: number; lights: number; audioHaptics: boolean; battery?: number; charging: boolean }
+  /** A DualSense button the console has no use for; the app acts on it (mute: the microphone). */
+  | { ev: 'padButton'; button: 'mute' }
   | { ev: 'dualsense'; transport?: 'usb' | 'bluetooth' }
   /** The Mac's core: what the game asks of the controller, for the app to write (lib/dsOutput.ts). */
   | { ev: 'dsFeedback'; kind: number; data: number[] }
@@ -304,6 +308,8 @@ export interface HarganApi {
     /** Sony's list of games new to the PS Plus Game Catalog this month: page slugs. */
     catalogAdditions(): Promise<string[]>
     routeSpeaker(): Promise<boolean>
+    /** The light under the DualSense's mute button (Windows core only). */
+    micLed?(on: boolean): Promise<void>
     nativeVideo?: NativeVideoApi
     /** Desktop: can a console be reached through PSN from outside this network? */
     natTest?(): Promise<NatReport>

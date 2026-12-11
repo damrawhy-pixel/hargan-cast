@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PsConsole, PsGame } from '../../../shared/types'
-import { StreamShell, type StreamQueue, type StreamStats } from '../components/StreamShell'
+import { StreamShell, type PadStats, type StreamQueue, type StreamStats } from '../components/StreamShell'
 import { fitFor, pictureActive, pictureLabel, pictureOptionsFor } from '../lib/picture'
 import { startVideoSurface, videoSurfaceSupported } from '../lib/videoSurface'
 import { MAC, MOBILE } from '../lib/platform'
@@ -36,6 +36,28 @@ async function playable(config: VideoDecoderConfig) {
     return (await VideoDecoder.isConfigSupported(config)).supported === true
   } catch {
     return false
+  }
+}
+
+const VOICE: MediaTrackConstraints = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+// A wired DualSense shows up as an audio device with its own microphone (Bluetooth has none on Windows).
+const CONTROLLER_MIC = /dualsense|wireless controller/i
+
+/**
+ * The microphone for Remote Play: the controller's own when one is plugged in, as
+ * on the console, otherwise the system's. Labels are only readable once any
+ * microphone has been allowed, so the system's is opened first and swapped.
+ */
+async function openMicrophone() {
+  const first = await navigator.mediaDevices.getUserMedia({ audio: VOICE })
+  try {
+    const pad = (await navigator.mediaDevices.enumerateDevices()).find((d) => d.kind === 'audioinput' && CONTROLLER_MIC.test(d.label))
+    if (!pad || first.getAudioTracks()[0]?.getSettings().deviceId === pad.deviceId) return first
+    const own = await navigator.mediaDevices.getUserMedia({ audio: { ...VOICE, deviceId: { exact: pad.deviceId } } })
+    for (const track of first.getTracks()) track.stop()
+    return own
+  } catch {
+    return first
   }
 }
 
@@ -80,6 +102,13 @@ export function PsStream({ game, console: target, onExit }: Props) {
   const [micOn, setMicOn] = useState(false)
   const [micMuted, setMicMuted] = useState(false)
   const micMutedRef = useRef(false)
+  const micOnRef = useRef(false)
+  // The mute light follows the microphone, as on the console: lit while muted.
+  useEffect(() => {
+    micOnRef.current = micOn
+    void window.hc.ps.micLed?.(micOn && micMuted).catch(() => {})
+  }, [micOn, micMuted])
+  const toggleMic = () => setMicMuted((micMutedRef.current = !micMutedRef.current))
   const exiting = useRef(false)
 
   useEffect(() => {
@@ -103,6 +132,8 @@ export function PsStream({ game, console: target, onExit }: Props) {
     let generation = 0
     // Remote Play's pings to the console, newest last; the median of the last few is shown.
     const pings: number[] = []
+    // The DualSense the core drives, as of its last report.
+    let pad: PadStats | undefined
     const rtt = (fallback?: number) => (pings.length ? [...pings].sort((a, b) => a - b)[Math.floor(pings.length / 2)] : fallback)
 
     const leave = (error?: string) => {
@@ -219,6 +250,12 @@ export function PsStream({ game, console: target, onExit }: Props) {
         else if (target && stillBusy(e.reason)) return
         else if (reconnectable(e.reason)) reconnect(psQuit(e.reason, e.detail))
         else leave(psQuit(e.reason, e.detail))
+      } else if (e.ev === 'padStats') {
+        const { haptics, triggers, rumbles, lights, audioHaptics, battery, charging } = e
+        pad = { haptics, triggers, rumbles, lights, audioHaptics, battery, charging }
+      } else if (e.ev === 'padButton') {
+        // The mute button mutes the microphone the stream sends, if there is one.
+        if (e.button === 'mute' && micOnRef.current) toggleMic()
       } else if (e.ev === 'dualsense') {
         dualsense.current = e.transport
         setController(e.transport === 'usb' ? 'DualSense · USB' : e.transport === 'bluetooth' ? 'DualSense · Bluetooth' : undefined)
@@ -249,7 +286,7 @@ export function PsStream({ game, console: target, onExit }: Props) {
         document.documentElement.classList.add('native-video')
         stopNative = native.onStats((s) => {
           if (s.first) pictureShown()
-          else setStats({ fps: s.fps, mbps: s.mbps, lost: 0, rttMs: rtt(started.rttMs), decodeMs: s.decodeMs, size: `${s.width}×${s.height} · ${t('doğrudan görüntü')}` })
+          else setStats({ fps: s.fps, mbps: s.mbps, lost: 0, rttMs: rtt(started.rttMs), pad, decodeMs: s.decodeMs, size: `${s.width}×${s.height} · ${t('doğrudan görüntü')}` })
         })
         await native.start({ hevc: started.codec === 'h265', width: started.width, height: started.height })
       }
@@ -293,7 +330,7 @@ export function PsStream({ game, console: target, onExit }: Props) {
         else if (msg.type === 'firstFrame') pictureShown()
         else if (msg.type === 'stats') {
           const scaling = system ? t('ekran kartı büyütmesi') : msg.options ? pictureLabel(msg.options) : ''
-          setStats({ fps: msg.fps, mbps: msg.mbps, lost: msg.lost, rttMs: rtt(started.rttMs), decodeMs: msg.decodeMs, waitMs: msg.waitMs, gpuMs: msg.gpuMs, lightened: msg.lightened, jitterMs: msg.jitterMs, skipped: msg.skipped + (surface?.dropped() ?? 0), size: scaling ? `${msg.size} · ${scaling}` : msg.size })
+          setStats({ fps: msg.fps, mbps: msg.mbps, lost: msg.lost, rttMs: rtt(started.rttMs), pad, decodeMs: msg.decodeMs, waitMs: msg.waitMs, gpuMs: msg.gpuMs, lightened: msg.lightened, jitterMs: msg.jitterMs, skipped: msg.skipped + (surface?.dropped() ?? 0), size: scaling ? `${msg.size} · ${scaling}` : msg.size })
         }
         // On phones the app rumbles the paired controller itself, straight from the session.
         else if (msg.type === 'rumble') psVibration && !MOBILE && rumble(msg.left, msg.right, nativeDualSense)
@@ -310,9 +347,9 @@ export function PsStream({ game, console: target, onExit }: Props) {
         offscreen ? [offscreen, channel.port2] : [channel.port2],
       )
       // The microphone goes to the console in 10 ms frames over the same socket as the controller.
-      if (target && settings.psMicrophone && navigator.mediaDevices?.getUserMedia) {
+      if (target && settings.psMicrophone && typeof navigator.mediaDevices?.getUserMedia === 'function') {
         try {
-          const mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+          const mic = await openMicrophone()
           await audio.audioWorklet.addModule('./mic-worklet.js')
           const source = audio.createMediaStreamSource(mic)
           const capture = new AudioWorkletNode(audio, 'mic-capture', { numberOfOutputs: 1, outputChannelCount: [1] })
@@ -380,7 +417,7 @@ export function PsStream({ game, console: target, onExit }: Props) {
   return (
     <StreamShell
       platform="playstation"
-      microphone={micOn ? { muted: micMuted, toggle: () => setMicMuted((micMutedRef.current = !micMutedRef.current)) } : undefined}
+      microphone={micOn ? { muted: micMuted, toggle: toggleMic } : undefined}
       profileKey={key} title={target ? target.name : game!.name} stage={stage} live={live} stats={stats} queue={queue} controller={controller} image={target ? undefined : game!.imageUrl || game!.landscapeImageUrl} onExit={() => onExit()}>
       {native ? <div ref={nativeRef} className="stream-surface stream-native" /> : system ? <video ref={videoRef} className="stream-surface" muted playsInline /> : <canvas key={surfaceKey} ref={canvasRef} className="stream-surface" />}
     </StreamShell>

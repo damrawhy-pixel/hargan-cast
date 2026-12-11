@@ -76,3 +76,19 @@ describe('Remote Play bit rate', () => {
     expect(clean.gameProfiles?.['console:abc']).toEqual({ psRemoteFps: 30, psRemoteResolution: 540 })
   })
 })
+
+describe('DualSense settings for the core', () => {
+  it('accepts only two button indexes or none for the Edge back buttons', () => {
+    expect(sanitizeSettings({ psEdgeBack: '0,-1' }).psEdgeBack).toBe('0,-1')
+    expect(sanitizeSettings({ psEdgeBack: '17,16' }).psEdgeBack).toBe('17,16')
+    expect(sanitizeSettings({ psEdgeBack: '' }).psEdgeBack).toBe('')
+    expect(sanitizeSettings({ psEdgeBack: '18,0' }).psEdgeBack).toBeUndefined()
+    expect(sanitizeSettings({ psEdgeBack: '1,2,3' }).psEdgeBack).toBeUndefined()
+  })
+
+  it('sends the Edge back buttons and the Bluetooth haptics choice with every stream', () => {
+    const args = remoteStreamArgs(ps5, { hevc: true }, { ...DEFAULT_SETTINGS, psEdgeBack: '0,1', psBtHaptics: true })
+    expect(args).toMatchObject({ edgeBack: '0,1', btHaptics: true })
+    expect(remoteStreamArgs(ps5, { hevc: true }, DEFAULT_SETTINGS)).toMatchObject({ edgeBack: '', btHaptics: false })
+  })
+})

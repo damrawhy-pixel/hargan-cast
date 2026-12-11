@@ -8,6 +8,8 @@
 #define INPUT_USB_ID 0x01
 #define INPUT_BT_ID 0x31
 #define INPUT_MIN_PAYLOAD 40
+// The status byte (battery level and charging) sits past the touch points.
+#define INPUT_STATUS_OFFSET 52
 
 #define OUTPUT_USB_ID 0x02
 #define OUTPUT_BT_ID 0x31
@@ -68,6 +70,26 @@ bool ds_parse_input(const uint8_t *report, size_t size, DsInput *out)
 	}
 	parse_touch(p + 32, &out->touch[0]);
 	parse_touch(p + 36, &out->touch[1]);
+
+	// Low nibble: charge in tenths; high nibble: 0 on battery, 1 charging, 2 full,
+	// anything else (too hot or cold, a fault) leaves the level unknown.
+	out->battery = DS_BATTERY_UNKNOWN;
+	out->charging = false;
+	if(size > offset + INPUT_STATUS_OFFSET)
+	{
+		uint8_t status = p[INPUT_STATUS_OFFSET];
+		uint8_t level = status & 0x0f, state = status >> 4;
+		if(state == 0 || state == 1)
+		{
+			out->battery = (uint8_t)(level * 10 + 5 > 100 ? 100 : level * 10 + 5);
+			out->charging = state == 1;
+		}
+		else if(state == 2)
+		{
+			out->battery = 100;
+			out->charging = true;
+		}
+	}
 	return true;
 }
 
@@ -176,6 +198,11 @@ static void write_common(const DsOutput *o, uint8_t *c)
 		c[38] |= 0x02;
 		c[41] = 0x02;
 	}
+	if(o->fields & DS_OUT_MIC_LED)
+	{
+		c[1] |= 0x01;
+		c[8] = o->mic_led;
+	}
 	if(o->fields & DS_OUT_SPEAKER)
 	{
 		// Without this the USB audio goes to the headset jack and the speaker stays silent.
@@ -210,4 +237,40 @@ size_t ds_build_output(const DsOutput *output, bool bluetooth, uint8_t sequence,
 	crc = ~ds_crc32(crc, report, DS_BT_OUTPUT_SIZE - 4);
 	memcpy(report + DS_BT_OUTPUT_SIZE - 4, &crc, 4);
 	return DS_BT_OUTPUT_SIZE;
+}
+
+int8_t ds_haptic_sample(int16_t sample, float gain)
+{
+	float v = (float)sample * gain / 256.0f;
+	if(v > 127.0f)
+		return 127;
+	if(v < -128.0f)
+		return -128;
+	return (int8_t)v;
+}
+
+size_t ds_build_bt_haptics(const int8_t *stereo, size_t frames, uint8_t sequence, uint8_t counter, uint8_t queue_frames, uint8_t *report)
+{
+	if(frames > DS_BT_HAPTICS_FRAMES)
+		frames = DS_BT_HAPTICS_FRAMES;
+	memset(report, 0, DS_BT_HAPTICS_SIZE);
+	report[0] = DS_BT_HAPTICS_ID;
+	report[1] = (uint8_t)(sequence << 4);
+	// Packet 0x11 (audio control, 4 bytes): how much the controller should buffer.
+	report[2] = 0x91;
+	report[3] = 0x04;
+	report[4] = 0x66;
+	report[5] = queue_frames;
+	report[6] = queue_frames;
+	report[7] = counter;
+	// Packet 0x12 (haptics): one or two blocks of 32 stereo frames, 64 bytes each.
+	report[8] = frames > DS_BT_HAPTICS_BLOCK_FRAMES ? 0xd2 : 0x92;
+	report[9] = 0x40;
+	memcpy(report + 10, stereo, frames * 2);
+
+	uint8_t header = OUTPUT_BT_CRC_SEED;
+	uint32_t crc = ds_crc32(0xffffffffu, &header, 1);
+	crc = ~ds_crc32(crc, report, DS_BT_HAPTICS_SIZE - 4);
+	memcpy(report + DS_BT_HAPTICS_SIZE - 4, &crc, 4);
+	return DS_BT_HAPTICS_SIZE;
 }

@@ -37,6 +37,9 @@ const PARTITION = 'persist:playstation'
 const SIGN_IN_POLL_MS = 1500
 const CORE_LOG_LINES = 300
 const CORE_LOG_ON_EXIT = 20
+// Which audio streams a console sends (a controller speaker would be a new one).
+// and why Sony turned the session down for the game list.
+const CORE_LOG_NOW = /audio stream type 0x|auth error; prompting re-login/
 const CORE_HELLO_MS = 15_000
 const CATALOG_TIMEOUT_MS = 180_000
 const QUICK_TIMEOUT_MS = 20_000
@@ -213,6 +216,8 @@ export default class PlayStationService {
       })
 
       readline.createInterface({ input: core.stderr }).on('line', (line) => {
+        // The few lines that answer an open question go to the app's log at once.
+        if (CORE_LOG_NOW.test(line)) log(`ps core: ${line}`)
         this.coreLog.push(line)
         if (this.coreLog.length > CORE_LOG_LINES) this.coreLog.shift()
       })
@@ -306,6 +311,8 @@ export default class PlayStationService {
     if (catalog.settledLocale) this.vault.set('locale', catalog.settledLocale)
     this.context = catalogContext(catalog)
     const warning = catalog.warning ? catalogWarning() : ''
+    // Whether a session was there at all tells a failed sign-in from one Sony refused; the token itself never goes in the log.
+    if (warning) log(`ps catalog: session refused (${this.npsso() ? 'session present' : 'no session'}, native mode ${Boolean(catalog.nativeMode)})`)
     return { games: catalog.games ?? [], warning, nativeMode: catalog.nativeMode }
   }
 
@@ -373,6 +380,12 @@ export default class PlayStationService {
     await this.ensureCore()
     const { routed } = await this.call('speakerRoute', {}, QUICK_TIMEOUT_MS)
     return routed
+  }
+
+  /** The DualSense's mute light; only while the core runs, which is whenever it holds the controller. */
+  async micLed(on: boolean) {
+    if (!this.core) return
+    await this.call('micLed', { on }, QUICK_TIMEOUT_MS)
   }
 
   /** Fits the monitor's refresh rate to a stream for its duration; see display.c. */

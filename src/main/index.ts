@@ -366,6 +366,7 @@ function registerIpc() {
     'ps:info': (game) => ps.info(game),
     'ps:catalogAdditions': () => ps.catalogAdditions(),
     'ps:routeSpeaker': () => ps.routeSpeaker(),
+    'ps:micLed': (on) => ps.micLed(Boolean(on)),
     'ps:natTest': () => ps.natTest(),
     'ps:accounts': () => ps.accounts(),
     'ps:addAccount': (label) => ps.addAccount(label),

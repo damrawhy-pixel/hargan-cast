@@ -112,6 +112,8 @@ export interface AppSettings {
   psOptionsShareForPs: boolean
   psNativeDualSense: boolean
   psHapticStrength: number
+  /** Experimental: a Bluetooth DualSense gets the real haptics (HID report 0x32) instead of rumble. */
+  psBtHaptics: boolean
   dualSenseSpeaker: boolean
   psTriggers: boolean
   psVibration: boolean
@@ -119,6 +121,8 @@ export interface AppSettings {
   // Controller layout, both services
   /** '' is the standard layout; otherwise, for each standard button, the physical one that presses it. */
   buttonMap: string
+  /** A DualSense Edge's back buttons: "left,right" standard button indexes, -1 for none; '' none at all. */
+  psEdgeBack: string
   swapSticks: boolean
   /** Inverts the right stick's vertical axis. */
   invertY: boolean
@@ -235,11 +239,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   psOptionsShareForPs: false,
   psNativeDualSense: true,
   psHapticStrength: 100,
+  psBtHaptics: false,
   dualSenseSpeaker: false,
   psTriggers: true,
   psVibration: true,
 
   buttonMap: '',
+  psEdgeBack: '',
   swapSticks: false,
   invertY: false,
 
@@ -405,6 +411,7 @@ function validTouchLayout(text: string) {
 }
 // Eighteen button indexes, 0 to 17.
 const BUTTON_MAP = /^(?:(?:1[0-7]|[0-9]),){17}(?:1[0-7]|[0-9])$/
+const EDGE_BACK = /^(?:-1|1[0-7]|[0-9]),(?:-1|1[0-7]|[0-9])$/
 const MAX_TEXT = 512
 
 /**
@@ -433,6 +440,7 @@ export function sanitizeSettings(input: unknown): Partial<AppSettings> {
     } else if (typeof value === 'string') {
       if (value.length > (field === 'touchLayout' ? 4000 : MAX_TEXT)) continue
       if (field === 'buttonMap' && value && !BUTTON_MAP.test(value)) continue
+      if (field === 'psEdgeBack' && value && !EDGE_BACK.test(value)) continue
       if (field === 'touchLayout' && value && !validTouchLayout(value)) continue
       out[key] = value
     } else out[key] = value

@@ -358,6 +358,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_cloudcatalog_fetch_unified(
 			{
 				auth_error = true;
 				warning = WARNING_EXPIRED;
+				CHIAKI_LOGW(log, "[UNIFIED] owned games auth error; prompting re-login");
 			}
 			else
 			{

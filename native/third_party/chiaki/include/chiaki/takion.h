@@ -40,6 +40,8 @@ typedef struct chiaki_takion_av_packet_t
 	bool uses_nalu_info_structs;
 	bool is_video;
 	bool is_haptics;
+	// Hargan Cast: the audio packet's type byte (0x02 haptics), kept to spot any other stream.
+	uint8_t audio_subtype;
 	ChiakiSeqNum16 unit_index;
 	uint16_t units_in_frame_total; // source + units_in_frame_fec
 	uint16_t units_in_frame_fec;
@@ -128,6 +130,8 @@ typedef struct chiaki_takion_connect_info_t
 typedef struct chiaki_takion_t
 {
 	ChiakiLog *log;
+	// Hargan Cast: audio packet types already named in the log.
+	uint32_t audio_subtypes_seen;
 	uint8_t version;
 	ChiakiServiceType service_type; // REMOTE_PLAY / PSNOW / PSCLOUD (single source of truth)
 	uint8_t psn_wrapper_type; // PSN wrapper type for Cloud Play (last octet of private IP)

@@ -54,10 +54,12 @@ typedef struct
 	char *service, *game, *npsso, *country, *lang, *game_lang, *owned_ent, *owned_platform;
 	char *datacenter, *prior_datacenters;
 	bool foreign, attr_passed, hevc;
-	bool native_dualsense, triggers, vibration, ps_chord;
+	bool native_dualsense, triggers, vibration, ps_chord, bt_haptics;
 	int resolution, bitrate, haptic_strength, packet_loss_max;
 	char *button_map;
 	bool swap_sticks, invert_y;
+	// A DualSense Edge's back buttons: "left,right" standard button indexes, -1 for none.
+	char *edge_back;
 	// Remote Play to the user's own console.
 	char *host, *regist_key, *rp_key;
 	// Outside the home: PSN's token, the console's PSN id (hex) and the account id (base64).
@@ -87,6 +89,8 @@ static CRITICAL_SECTION input_lock;
 static ChiakiControllerState renderer_state, dualsense_state;
 static float haptic_gain = 1.0f;
 static bool haptic_motor_on;
+// Haptics went to a Bluetooth controller as report 0x32 (experimental), not rumble.
+static bool bt_haptics_used;
 #define HAPTIC_HOLD_MS 500
 static volatile ULONGLONG last_haptic_tick;
 static bool triggers_enabled = true;
@@ -426,13 +430,83 @@ static void publish_controller_state(void)
 	chiaki_session_set_controller_state(&session, &merged);
 }
 
-static void on_dualsense_state(const ChiakiControllerState *state)
+// --- the controller's own news: what the game sent it, its battery, its extra buttons
+
+// What reached the controller during a stream, reported every few seconds with its
+// battery, so a stream's log says whether haptics and triggers were really in play.
+#define PAD_STATS_MS 5000
+static volatile LONG pad_haptics, pad_triggers, pad_rumbles, pad_lights;
+static ULONGLONG pad_stats_at;
+static bool mute_was_down;
+// A DualSense Edge's back buttons: the standard button each presses, or -1.
+static int edge_back[2] = { -1, -1 };
+
+static void reset_pad_stats(void)
+{
+	InterlockedExchange(&pad_haptics, 0);
+	InterlockedExchange(&pad_triggers, 0);
+	InterlockedExchange(&pad_rumbles, 0);
+	InterlockedExchange(&pad_lights, 0);
+	pad_stats_at = 0;
+	mute_was_down = false;
+}
+
+static void parse_edge_back(const char *text)
+{
+	edge_back[0] = edge_back[1] = -1;
+	if(!text || !*text)
+		return;
+	char *end;
+	long left = strtol(text, &end, 10);
+	if(*end != ',')
+		return;
+	long right = strtol(end + 1, &end, 10);
+	if(*end != '\0')
+		return;
+	edge_back[0] = left >= 0 && left < REMAP_BUTTONS ? (int)left : -1;
+	edge_back[1] = right >= 0 && right < REMAP_BUTTONS ? (int)right : -1;
+}
+
+static void emit_pad_stats(const DsInput *raw)
+{
+	json_object *o = json_object_new_object();
+	json_object_object_add(o, "ev", json_object_new_string("padStats"));
+	json_object_object_add(o, "haptics", json_object_new_int((int)InterlockedCompareExchange(&pad_haptics, 0, 0)));
+	json_object_object_add(o, "triggers", json_object_new_int((int)InterlockedCompareExchange(&pad_triggers, 0, 0)));
+	json_object_object_add(o, "rumbles", json_object_new_int((int)InterlockedCompareExchange(&pad_rumbles, 0, 0)));
+	json_object_object_add(o, "lights", json_object_new_int((int)InterlockedCompareExchange(&pad_lights, 0, 0)));
+	json_object_object_add(o, "audioHaptics", json_object_new_boolean(haptics_active() || bt_haptics_used));
+	if(raw->battery != DS_BATTERY_UNKNOWN)
+		json_object_object_add(o, "battery", json_object_new_int(raw->battery));
+	json_object_object_add(o, "charging", json_object_new_boolean(raw->charging));
+	emit(o);
+}
+
+static void on_dualsense_state(const ChiakiControllerState *state, const DsInput *raw)
 {
 	EnterCriticalSection(&input_lock);
 	dualsense_state = *state;
 	remap_apply(&pad_layout, &dualsense_state);
+	if(raw->buttons[2] & DS_BUTTON2_EDGE_BACK_LEFT)
+		remap_press(&dualsense_state, edge_back[0]);
+	if(raw->buttons[2] & DS_BUTTON2_EDGE_BACK_RIGHT)
+		remap_press(&dualsense_state, edge_back[1]);
 	publish_controller_state();
 	LeaveCriticalSection(&input_lock);
+
+	// The mute button means nothing to the console; the app mutes its microphone
+	// and answers with the light (micLed).
+	bool mute_down = (raw->buttons[2] & DS_BUTTON2_MUTE) != 0;
+	if(mute_down && !mute_was_down)
+		emit_event("padButton", "button", "mute");
+	mute_was_down = mute_down;
+
+	ULONGLONG now = GetTickCount64();
+	if(InterlockedCompareExchange(&session_live, 0, 0) && now - pad_stats_at >= PAD_STATS_MS)
+	{
+		pad_stats_at = now;
+		emit_pad_stats(raw);
+	}
 }
 
 // --- Xbox games on a DualSense: trigger rumble as trigger vibration ---------
@@ -440,7 +514,7 @@ static void on_dualsense_state(const ChiakiControllerState *state)
 static bool xbox_triggers;
 
 // The core holds the controller only for its triggers; input stays with the browser.
-static void on_bridge_state(const ChiakiControllerState *state) {}
+static void on_bridge_state(const ChiakiControllerState *state, const DsInput *raw) {}
 static void on_bridge_link(const char *transport) {}
 
 /**
@@ -521,13 +595,34 @@ static void on_haptics(uint8_t *buf, size_t size, void *user)
 	{
 		// Consoles keep this stream running through silence, so only real signal counts.
 		if(haptics_to_motor(samples, frames, 1.0f))
+		{
 			last_haptic_tick = GetTickCount64();
+			InterlockedIncrement(&pad_haptics);
+		}
 		haptics_push(samples, frames, gain);
 		return;
 	}
 
+	// Bluetooth with the experimental haptics report: the real effect, not rumble.
+	if(dualsense_push_bt_haptics(samples, frames, gain))
+	{
+		bt_haptics_used = true;
+		if(haptics_to_motor(samples, frames, 1.0f))
+		{
+			last_haptic_tick = GetTickCount64();
+			InterlockedIncrement(&pad_haptics);
+		}
+		if(haptic_motor_on)
+			dualsense_set_rumble(0, 0);
+		haptic_motor_on = false;
+		return;
+	}
+	bt_haptics_used = false;
+
 	// No audio path, as on Bluetooth: approximate the effect with the motors.
 	uint8_t level = haptics_to_motor(samples, frames, gain);
+	if(level)
+		InterlockedIncrement(&pad_haptics);
 	if(level || haptic_motor_on)
 		dualsense_set_rumble(level, level);
 	haptic_motor_on = level != 0;
@@ -551,11 +646,12 @@ static void on_event(ChiakiEvent *event, void *user)
 			break;
 		case CHIAKI_EVENT_RUMBLE:
 		{
+			InterlockedIncrement(&pad_rumbles);
 			if(!user_vibration)
 				break;
 			// A rumble report makes the controller drop the haptics on its audio path,
 			// so games that send both keep the haptics. Rumble-only games are unaffected.
-			if(!haptics_active() || GetTickCount64() - last_haptic_tick > HAPTIC_HOLD_MS)
+			if(!(haptics_active() || bt_haptics_used) || GetTickCount64() - last_haptic_tick > HAPTIC_HOLD_MS)
 				dualsense_set_rumble(event->rumble.left, event->rumble.right);
 			// The renderer only rumbles pads the core does not own itself.
 			uint8_t head[2] = { event->rumble.left, event->rumble.right };
@@ -563,11 +659,13 @@ static void on_event(ChiakiEvent *event, void *user)
 			break;
 		}
 		case CHIAKI_EVENT_TRIGGER_EFFECTS:
+			InterlockedIncrement(&pad_triggers);
 			if(triggers_enabled && user_triggers)
 				dualsense_set_triggers(event->trigger_effects.type_left, event->trigger_effects.left,
 					event->trigger_effects.type_right, event->trigger_effects.right);
 			break;
 		case CHIAKI_EVENT_LED_COLOR:
+			InterlockedIncrement(&pad_lights);
 			dualsense_set_led(event->led_state);
 			break;
 		case CHIAKI_EVENT_PLAYER_INDEX:
@@ -630,7 +728,7 @@ static void free_request(StreamRequest *r)
 	SecureZeroMemory(r->npsso, strlen(r->npsso));
 	free(r->service); free(r->game); free(r->npsso); free(r->country); free(r->lang);
 	free(r->game_lang); free(r->owned_ent); free(r->owned_platform);
-	free(r->datacenter); free(r->prior_datacenters); free(r->button_map);
+	free(r->datacenter); free(r->prior_datacenters); free(r->button_map); free(r->edge_back);
 	if(r->rp_key)
 		SecureZeroMemory(r->rp_key, strlen(r->rp_key));
 	free(r->host); free(r->regist_key); free(r->rp_key);
@@ -716,6 +814,9 @@ static void run_session(StreamRequest *req, ChiakiConnectInfo *info, json_object
 	EnterCriticalSection(&input_lock);
 	remap_identity(&pad_layout);
 	remap_parse(&pad_layout, req->button_map);
+	parse_edge_back(req->edge_back);
+	reset_pad_stats();
+	bt_haptics_used = false;
 	pad_layout.swap_sticks = req->swap_sticks;
 	pad_layout.invert_y = req->invert_y;
 	LeaveCriticalSection(&input_lock);
@@ -724,6 +825,7 @@ static void run_session(StreamRequest *req, ChiakiConnectInfo *info, json_object
 	{
 		haptics_start();
 		dualsense_start(on_dualsense_state, on_dualsense_link);
+		dualsense_set_bt_haptics(req->bt_haptics);
 	}
 
 	json_object_object_add(reply, "ok", json_object_new_boolean(1));
@@ -1173,6 +1275,8 @@ static void handle_command(const char *line)
 			r->ps_chord = bool_field(cmd, "psChord");
 			r->packet_loss_max = int_field(cmd, "packetLossMax", 5);
 			r->button_map = dup_field(cmd, "buttonMap");
+			r->edge_back = dup_field(cmd, "edgeBack");
+			r->bt_haptics = bool_field(cmd, "btHaptics");
 			r->swap_sticks = bool_field(cmd, "swapSticks");
 			r->invert_y = bool_field(cmd, "invertY");
 			CloseHandle((HANDLE)_beginthreadex(NULL, 0, stream_thread, r, 0, NULL));
@@ -1220,6 +1324,8 @@ static void handle_command(const char *line)
 			r->ps_chord = bool_field(cmd, "psChord");
 			r->packet_loss_max = int_field(cmd, "packetLossMax", 5);
 			r->button_map = dup_field(cmd, "buttonMap");
+			r->edge_back = dup_field(cmd, "edgeBack");
+			r->bt_haptics = bool_field(cmd, "btHaptics");
 			r->swap_sticks = bool_field(cmd, "swapSticks");
 			r->invert_y = bool_field(cmd, "invertY");
 			CloseHandle((HANDLE)_beginthreadex(NULL, 0, remote_thread, r, 0, NULL));
@@ -1231,6 +1337,15 @@ static void handle_command(const char *line)
 		json_object_object_add(reply, "id", json_object_new_int(id));
 		json_object_object_add(reply, "ok", json_object_new_boolean(1));
 		json_object_object_add(reply, "routed", json_object_new_boolean(dualsense_route_speaker()));
+		emit(reply);
+	}
+	else if(strcmp(name, "micLed") == 0)
+	{
+		// The page's microphone state, shown under the controller's mute button.
+		dualsense_set_mic_led(bool_field(cmd, "on"));
+		json_object *reply = json_object_new_object();
+		json_object_object_add(reply, "id", json_object_new_int(id));
+		json_object_object_add(reply, "ok", json_object_new_boolean(1));
 		emit(reply);
 	}
 	else if(strcmp(name, "hapticTest") == 0)

@@ -98,9 +98,11 @@ export function streamArgs(game: PsGame, opts: PsStreamOptions, settings: AppSet
     psChord: settings.psOptionsShareForPs,
     nativeDualSense: settings.psNativeDualSense,
     hapticStrength: settings.psHapticStrength,
+    btHaptics: settings.psBtHaptics,
     triggers: settings.psTriggers,
     vibration: settings.psVibration,
     buttonMap: settings.buttonMap,
+    edgeBack: settings.psEdgeBack,
     swapSticks: settings.swapSticks,
     invertY: settings.invertY,
   }
@@ -154,9 +156,11 @@ export function remoteStreamArgs(target: { address: string; ps5: boolean }, opts
     psChord: settings.psOptionsShareForPs,
     nativeDualSense: settings.psNativeDualSense,
     hapticStrength: settings.psHapticStrength,
+    btHaptics: settings.psBtHaptics,
     triggers: settings.psTriggers,
     vibration: settings.psVibration,
     buttonMap: settings.buttonMap,
+    edgeBack: settings.psEdgeBack,
     swapSticks: settings.swapSticks,
     invertY: settings.invertY,
   }
