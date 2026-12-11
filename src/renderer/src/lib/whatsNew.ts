@@ -4,6 +4,17 @@ import type { Message } from '../../../shared/i18n'
 
 export const RELEASES: { version: string; items: Message[] }[] = [
   {
+    version: '1.3.2',
+    items: [
+      'Akış istatistiklerinde kolun pili görünür; pil azalınca bir kez uyarılırsın.',
+      'Remote Play’de kolun sessiz düğmesi mikrofonu açıp kapatır, ışığı da buna uyar.',
+      'Kablolu bağlı DualSense’in kendi mikrofonu kullanılır.',
+      'DualSense Edge arka düğmeleri istediğin tuşa atanabilir.',
+      'Deneysel: Bluetooth’taki kola gerçek dokunsal geri bildirim (Ayarlar > PlayStation).',
+      'Tailscale gibi bir VPN üzerinden ulaşılan konsol da bulunur ve oynanabilir.',
+    ],
+  },
+  {
     version: '1.3.1',
     items: [
       'Kendi PS5’inden Remote Play gerçek konsolda çalışıyor; resmi uygulamadaki gibi 360p ile 1080p arası.',
